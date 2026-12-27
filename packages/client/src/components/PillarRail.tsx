@@ -1,5 +1,6 @@
 import { PILLAR_META, type PillarId } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { getFxSprite } from '../assets/assetManifest';
 import { PillarGlyph } from './Glyphs';
 
 const PILLAR_ORDER: PillarId[] = [
@@ -15,6 +16,7 @@ export function PillarRail() {
   const openDismantleModal = useGameStore((s) => s.openDismantleModal);
   const canVoluntaryDismantle =
     game.phase === 'relief_map' || game.phase === 'palace_decrees';
+  const crackWeb = getFxSprite('fx_crack_web');
 
   return (
     <aside className="panel-surface" aria-label="Five Civilizational Pillars">
@@ -38,7 +40,17 @@ export function PillarRail() {
               className="pillar-card"
               data-tier={p.tier}
               data-pending={isPending}
+              style={{ position: 'relative', overflow: 'hidden' }}
             >
+              {crackWeb && (p.tier <= 2 || isPending) && (
+                <img
+                  src={crackWeb}
+                  alt=""
+                  aria-hidden="true"
+                  className="decay-crack-layer"
+                  style={{ opacity: p.tier === 1 || isPending ? 0.36 : 0.2 }}
+                />
+              )}
               <div className="pillar-row">
                 <span className="pillar-name">
                   <PillarGlyph pillar={pid} tier={p.tier} size={18} />

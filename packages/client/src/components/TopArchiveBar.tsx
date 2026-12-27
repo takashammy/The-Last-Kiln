@@ -4,7 +4,7 @@ import {
   type ResourceId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
-import { getUiSprite } from '../assets/assetManifest';
+import { getFxSprite, getUiSprite } from '../assets/assetManifest';
 import {
   formatDiegeticResource,
   RESOURCE_LABELS,
@@ -31,9 +31,35 @@ export function TopArchiveBar() {
   const literacyTier = game.pillars.literacy.tier;
   const kingdom = KINGDOMS[game.kingdomId];
   const seasonLabel = game.season.charAt(0).toUpperCase() + game.season.slice(1);
+  const beamTexture = getUiSprite(
+    literacyTier <= 1
+      ? 'frame_beam_scorched'
+      : literacyTier === 2
+        ? 'frame_beam_cracked'
+        : 'frame_beam_intact',
+  );
+  const crackWeb = literacyTier <= 2 ? getFxSprite('fx_crack_web') : null;
 
   return (
-    <header className="archive-header">
+    <header className="archive-header" data-literacy-tier={literacyTier}>
+      {beamTexture && (
+        <img
+          src={beamTexture}
+          alt=""
+          aria-hidden="true"
+          className="decay-texture-layer"
+          style={{ opacity: literacyTier <= 1 ? 0.24 : literacyTier === 2 ? 0.16 : 0.08 }}
+        />
+      )}
+      {crackWeb && (
+        <img
+          src={crackWeb}
+          alt=""
+          aria-hidden="true"
+          className="decay-crack-layer"
+          style={{ opacity: literacyTier === 1 ? 0.42 : 0.22 }}
+        />
+      )}
       {/* Hairline SVG clay fracture overlay that surfaces at Literacy Tier <= 2 */}
       <svg
         className="archive-header-cracks"

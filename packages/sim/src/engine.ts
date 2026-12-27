@@ -474,7 +474,11 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
     const galleysHome = Math.max(0, state.galleysTotal - galleysAssigned);
     const canSally = state.pillars.maritime.tier >= 3 && galleysHome >= 1 && state.stockpile.bronze >= 8;
     const canHarborChains = state.pillars.maritime.tier >= 2;
-    const canFederate = state.pillars.diplomacy.tier >= 2 && state.stockpile.grain >= 60;
+    const canFederate =
+      state.pillars.diplomacy.tier >= 2 &&
+      state.stockpile.grain >= 85 &&
+      state.legitimacy >= 35 &&
+      state.settledFederates < 3;
     const canBribe = state.stockpile.silver >= 75;
 
     const effectiveStrength =
@@ -517,12 +521,12 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
         {
           id: 'settle_federates',
           label: 'Offer Frontier Settlement Pact',
-          requirementText: 'Diplomacy ≥ T2 & 60 Grain',
+          requirementText: 'Diplomacy ≥ T2, 85 Grain, Mandate ≥ 35% (<3 Pacts)',
           available: canFederate,
-          lockedReason: !canFederate ? 'Requires Diplomacy T2+ and 60 Grain' : undefined,
+          lockedReason: !canFederate ? 'Requires Diplomacy T2+, 85 Grain, Mandate ≥ 35%, and fewer than 3 pacts' : undefined,
           riskLabel: 'Moderate Risk',
           summary:
-            'Grant coastal villages to the migrants (-60 Grain, -10 Legitimacy). Gains +12 permanent defense & advances The New Peoples ending.',
+            'Grant coastal villages to the migrants (-85 Grain, -16 Legitimacy, -14 Diplomacy Stability, -6 Walls). Gains +12 permanent defense & advances The New Peoples ending.',
         },
         {
           id: 'bribe_divert',
@@ -1616,14 +1620,16 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           applyPillarStabilityDelta(state, 'maritime', -18);
           crisis.outcomeText = `Harbor chains held the inner palace (-${dmg} Walls), though outer dockside warehouses burned (-18 Maritime Stability).`;
         } else if (stance.id === 'settle_federates') {
-          state.stockpile.grain = Math.max(0, state.stockpile.grain - 60);
-          state.legitimacy = clamp(state.legitimacy - 12, 0, 100);
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 85);
+          state.legitimacy = clamp(state.legitimacy - 16, 0, 100);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 6, 0, 100);
+          applyPillarStabilityDelta(state, 'diplomacy', -14);
           state.settledFederates += 1;
           if (!state.federateGroups.includes(group)) {
             state.federateGroups.push(group);
           }
           state.refugeesSaved += 200;
-          crisis.outcomeText = `The ${group.toUpperCase()} laid down torches and settled your coastal frontier (+12 permanent defense, advances The New Peoples path).`;
+          crisis.outcomeText = `The ${group.toUpperCase()} laid down torches and settled your coastal frontier (-85 Grain, -16 Legitimacy, -14 Diplomacy, -6 Walls; +12 permanent defense).`;
           recordTablet(
             state,
             `Settlement Pact With the ${group.toUpperCase()}`,

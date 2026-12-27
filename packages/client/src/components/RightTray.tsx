@@ -1,6 +1,6 @@
 import { computeTurnForecast } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
-import { getPivotSprite, getUiSprite, getUnitSprite } from '../assets/assetManifest';
+import { getFxSprite, getPivotSprite, getUiSprite, getUnitSprite } from '../assets/assetManifest';
 
 export function RightTray() {
   const game = useGameStore((s) => s.game);
@@ -114,8 +114,17 @@ export function RightTray() {
       </div>
 
       {/* The Royal Kiln Firebox */}
-      <div className="kiln-box">
-        <div className="stepper-row">
+      <div className="kiln-box" style={{ position: 'relative', overflow: 'hidden' }}>
+        {getFxSprite('fx_ember_orb') && (
+          <img
+            src={getFxSprite('fx_ember_orb')!}
+            alt=""
+            aria-hidden="true"
+            className="kiln-ember-fx"
+            style={{ opacity: canFireFromTray ? 0.42 : 0.18 }}
+          />
+        )}
+        <div className="stepper-row" style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
             {(() => {
               const lever = getUiSprite(canFireFromTray ? 'kiln_lever_primed' : 'kiln_lever_idle');

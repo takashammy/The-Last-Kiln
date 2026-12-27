@@ -14,6 +14,7 @@
 
   .archive-header {
     position: relative;
+    overflow: hidden;
     background: color-mix(in srgb, var(--surface-panel) 92%, transparent);
     backdrop-filter: blur(4px);
     border-block-end: 2px var(--decay-border-style) var(--border-strong);
@@ -30,7 +31,7 @@
     z-index: 10;
   }
 
-  .archive-header > :not(.archive-header-cracks) {
+  .archive-header > :not(.archive-header-cracks):not(.decay-texture-layer):not(.decay-crack-layer) {
     position: relative;
     z-index: 1;
   }
@@ -1310,5 +1311,40 @@
     block-size: 16px;
     object-fit: contain;
     flex-shrink: 0;
+  }
+
+  .decay-texture-layer {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    z-index: 0;
+    mix-blend-mode: multiply;
+  }
+
+  .decay-crack-layer {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    z-index: 0;
+    mix-blend-mode: multiply;
+    filter: invert(1) contrast(1.4);
+  }
+
+  .kiln-ember-fx {
+    position: absolute;
+    inset-inline-end: -22px;
+    inset-block-end: -24px;
+    inline-size: 110px;
+    block-size: 110px;
+    object-fit: contain;
+    pointer-events: none;
+    z-index: 0;
+    mix-blend-mode: screen;
   }
 }

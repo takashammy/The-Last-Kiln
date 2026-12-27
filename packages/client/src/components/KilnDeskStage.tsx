@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { getEventSprite, getUiSprite } from '../assets/assetManifest';
+import { getEventSprite, getFxSprite, getUiSprite } from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
@@ -64,9 +64,18 @@ export function KilnDeskStage() {
     active && active.senderNode !== 'palace' ? game.nodes[active.senderNode] : null;
   const isGhostLetter = senderNode?.status === 'fallen';
   const transitAge = active ? Math.max(0, active.arrivedTurn - active.sentTurn) : 0;
+  const literacyTier = game.pillars.literacy.tier;
   const headerRelief = active
     ? resolveDispatchHeaderSprite(active.seal, active.chainTag, active.highlightResources)
     : null;
+  const tabletWear = getUiSprite(
+    isGhostLetter || literacyTier <= 1
+      ? 'tablet_charred'
+      : literacyTier === 2
+        ? 'tablet_chipped'
+        : 'tablet_intact',
+  );
+  const crackWeb = isGhostLetter || literacyTier <= 2 ? getFxSprite('fx_crack_web') : null;
 
   return (
     <section aria-label="Phase 1: The Kiln Desk — Incoming Clay Dispatches">
@@ -95,11 +104,30 @@ export function KilnDeskStage() {
             {active ? (
               <article
                 className="clay-tablet"
+                style={{ overflow: 'hidden' }}
                 onMouseEnter={() => setHighlights(active.highlightNodes, active.highlightResources)}
                 onMouseLeave={() => setHighlights([], [])}
               >
+                {tabletWear && (
+                  <img
+                    src={tabletWear}
+                    alt=""
+                    aria-hidden="true"
+                    className="decay-texture-layer"
+                    style={{ opacity: isGhostLetter || literacyTier <= 1 ? 0.24 : literacyTier === 2 ? 0.16 : 0.08 }}
+                  />
+                )}
+                {crackWeb && (
+                  <img
+                    src={crackWeb}
+                    alt=""
+                    aria-hidden="true"
+                    className="decay-crack-layer"
+                    style={{ opacity: isGhostLetter || literacyTier <= 1 ? 0.34 : 0.18 }}
+                  />
+                )}
                 {headerRelief && (
-                  <div style={{ display: 'flex', justifyContent: 'center', marginBlockEnd: '-4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBlockEnd: '-4px', position: 'relative', zIndex: 1 }}>
                     <img
                       src={headerRelief}
                       alt=""

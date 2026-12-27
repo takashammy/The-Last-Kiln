@@ -34,9 +34,9 @@ export function getIronResearchCost(state: GameState): { timber: number; silver:
 
 export function getExodusArkCost(state: GameState): { timber: number; silver: number; bronze: number } {
   if (state.kingdomId === 'ugarit') {
-    return { timber: 55, silver: 50, bronze: 10 };
+    return { timber: 42, silver: 38, bronze: 8 };
   }
-  return { timber: 70, silver: 60, bronze: 12 };
+  return { timber: 52, silver: 45, bronze: 10 };
 }
 
 export function getDroughtSeverity(state: GameState): number {

@@ -30,7 +30,16 @@ function CylinderSealButton({
   const rafRef = useRef<number | null>(null);
   const startRef = useRef<number>(0);
   const sealedRef = useRef(false);
-  const rollerSprite = getUiSprite('roller_lapis');
+  const kingdomId = useGameStore((s) => s.game.kingdomId);
+  const rollerKey =
+    kingdomId === 'hattusa'
+      ? 'roller_obsidian'
+      : kingdomId === 'egypt'
+        ? 'roller_bronze'
+        : kingdomId === 'alashiya'
+          ? 'roller_terracotta'
+          : 'roller_lapis';
+  const rollerSprite = getUiSprite(rollerKey);
 
   const cancelHold = () => {
     if (rafRef.current !== null) {

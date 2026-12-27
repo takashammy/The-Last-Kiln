@@ -201,12 +201,12 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     uniqueMechanicTitle: 'Anatolian Iron Smiths',
     uniqueMechanicDesc: 'Starts at 4/12 Iron Pips; Bloomery research costs 25% less timber and bronze chariots hit harder.',
     startingStockpile: {
-      grain: 320,
+      grain: 310,
       copper: 80,
       tin: 7,
       timber: 150,
       silver: 220,
-      bronze: 56,
+      bronze: 46,
     },
     startingPillars: {
       metallurgy: 4,
@@ -219,8 +219,8 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     startingChariots: 5,
     startingScribes: 16,
     startingIronPips: 4,
-    baseHarvestGrain: 230,
-    basePopulationGrainUpkeep: 88,
+    baseHarvestGrain: 205,
+    basePopulationGrainUpkeep: 96,
   },
   egypt: {
     id: 'egypt',
@@ -267,12 +267,12 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     uniqueMechanicTitle: 'Copper Monopoly Mines',
     uniqueMechanicDesc: 'Yields +45 Copper every season automatically and earns +35% more grain or silver when exporting copper.',
     startingStockpile: {
-      grain: 370,
+      grain: 420,
       copper: 155,
       tin: 5,
       timber: 120,
       silver: 260,
-      bronze: 34,
+      bronze: 42,
     },
     startingPillars: {
       metallurgy: 3,
@@ -281,12 +281,12 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
       agriculture: 2,
       diplomacy: 3,
     },
-    startingGalleys: 4,
+    startingGalleys: 5,
     startingChariots: 1,
     startingScribes: 15,
     startingIronPips: 2,
-    baseHarvestGrain: 245,
-    basePopulationGrainUpkeep: 66,
+    baseHarvestGrain: 255,
+    basePopulationGrainUpkeep: 64,
   },
 };
 
