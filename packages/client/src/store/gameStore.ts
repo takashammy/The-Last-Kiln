@@ -48,9 +48,11 @@ export interface ClientStore {
   highlightedNodes: NodeId[];
   highlightedResources: ResourceId[];
   dismantleModalPillar: PillarId | null;
+  archiveDrawerOpen: boolean;
 
   archivistClarity: boolean;
   muted: boolean;
+  ambienceOn: boolean;
   kilnFlashing: boolean;
   liveAnnouncement: string;
 
@@ -68,8 +70,10 @@ export interface ClientStore {
   setSelectedRoute: (id: TradeRouteId | null) => void;
   setHighlights: (nodes: NodeId[], resources: ResourceId[]) => void;
   openDismantleModal: (pillar: PillarId | null) => void;
+  setArchiveDrawerOpen: (open: boolean) => void;
   toggleArchivistClarity: () => void;
   toggleMute: () => void;
+  toggleAmbience: () => void;
 }
 
 const saved = typeof window !== 'undefined' ? loadSavedState() : null;
@@ -85,9 +89,11 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   highlightedNodes: [],
   highlightedResources: [],
   dismantleModalPillar: null,
+  archiveDrawerOpen: false,
 
   archivistClarity: false,
   muted: false,
+  ambienceOn: false,
   kilnFlashing: false,
   liveAnnouncement: '',
 
@@ -95,6 +101,7 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     const next = createInitialState({ kingdomId, mode, seed, omens });
     persistState(next);
     soundEngine.playKilnFire();
+    soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);
     set({
       screen: 'playing',
       game: next,
@@ -102,6 +109,7 @@ export const useGameStore = create<ClientStore>((set, get) => ({
       selectedDispatchId: next.activeDispatches[0]?.id ?? null,
       selectedRouteId: null,
       dismantleModalPillar: null,
+      archiveDrawerOpen: false,
       liveAnnouncement: `Campaign begun: ${kingdomId.toUpperCase()}, Year 1 Spring, Seed ${next.seedProfile.seed}.`,
     });
   },
@@ -110,16 +118,18 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     const loaded = loadSavedState();
     const g = loaded ?? get().game;
     soundEngine.playStylusTap();
+    soundEngine.updateAmbienceMood(g.globalCollapseIndex, g.pillars.literacy.tier);
     set({
       screen: 'playing',
       game: g,
       selectedDispatchId: g.activeDispatches[0]?.id ?? null,
+      archiveDrawerOpen: false,
       liveAnnouncement: `Resumed campaign at Turn ${g.turn}, ${g.yearBce} BCE.`,
     });
   },
 
   returnToTitle: () => {
-    set({ screen: 'title', dismantleModalPillar: null });
+    set({ screen: 'title', dismantleModalPillar: null, archiveDrawerOpen: false });
   },
 
   dispatch: (action) => {
@@ -128,6 +138,7 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     if (next === prev) return;
 
     persistState(next);
+    soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);
 
     // Sound effects & visceral kiln flash tied to interaction semantics
     let announcement = '';
@@ -206,6 +217,11 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     set({ dismantleModalPillar: pillar });
   },
 
+  setArchiveDrawerOpen: (open) => {
+    if (open) soundEngine.playStylusTap();
+    set({ archiveDrawerOpen: open });
+  },
+
   toggleArchivistClarity: () => {
     set((s) => ({
       archivistClarity: !s.archivistClarity,
@@ -219,5 +235,17 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     const nextMuted = !get().muted;
     soundEngine.setMuted(nextMuted);
     set({ muted: nextMuted });
+  },
+
+  toggleAmbience: () => {
+    const { ambienceOn, game } = get();
+    const next = !ambienceOn;
+    soundEngine.setAmbience(next, game.globalCollapseIndex, game.pillars.literacy.tier);
+    set({
+      ambienceOn: next,
+      liveAnnouncement: next
+        ? 'Adaptive Hurrian lyre and kiln hearth ambience enabled.'
+        : 'Ambient soundscape paused.',
+    });
   },
 }));

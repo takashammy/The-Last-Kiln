@@ -68,7 +68,8 @@ export function ReliefMapStage() {
             >
               {playerRoutes.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.label} ({r.status})
+                  {r.label}
+                  {r.status === 'snapped' ? ' [Snapped]' : r.status === 'strained' ? ' [!]' : ''}
                 </option>
               ))}
             </select>

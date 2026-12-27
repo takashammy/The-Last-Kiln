@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { KINGDOMS } from '@last-kiln/sim';
+import { ArchiveDrawerDialog } from './components/ArchiveDrawerDialog';
 import { DismantleDialog } from './components/DismantleDialog';
 import { EpilogueView } from './components/EpilogueView';
 import { KilnDeskStage } from './components/KilnDeskStage';
@@ -89,6 +90,7 @@ export function App() {
       <PhaseFooter />
 
       <DismantleDialog />
+      <ArchiveDrawerDialog />
       <div className="decay-vignette" aria-hidden="true" />
       {kilnFlashing && <div className="kiln-flash-overlay" aria-hidden="true" />}
 

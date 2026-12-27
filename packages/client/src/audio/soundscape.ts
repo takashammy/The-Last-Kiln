@@ -1,16 +1,24 @@
 /**
- * Procedural Bronze Age Acoustic Foley & Hurrian Lyre Soundscape (Web Audio API).
+ * Procedural Bronze Age Acoustic Foley & Adaptive Hurrian Lyre / Kiln Hearth Soundscape (Web Audio API).
  * Zero external audio asset bloat; works offline in PWA and Tauri builds.
  */
 
 class KilnSoundEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
+  private ambienceActive = false;
+  private ambienceGain: GainNode | null = null;
+  private hearthSource: AudioBufferSourceNode | null = null;
+  private lyreTimer: number | null = null;
+  private collapseLevel = 15;
+  private literacyTier = 4;
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
@@ -22,10 +30,119 @@ class KilnSoundEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) {
+      this.stopAmbienceNodes();
+    } else if (this.ambienceActive) {
+      this.startAmbienceNodes();
+    }
   }
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public setAmbience(enabled: boolean, collapseIndex = this.collapseLevel, literacyTier = this.literacyTier): void {
+    this.ambienceActive = enabled;
+    this.collapseLevel = collapseIndex;
+    this.literacyTier = literacyTier;
+    if (enabled && !this.muted) {
+      this.startAmbienceNodes();
+    } else {
+      this.stopAmbienceNodes();
+    }
+  }
+
+  public updateAmbienceMood(collapseIndex: number, literacyTier: number): void {
+    this.collapseLevel = collapseIndex;
+    this.literacyTier = literacyTier;
+    if (this.ambienceGain && this.ctx) {
+      const target = 0.04 + (collapseIndex / 100) * 0.05 + (literacyTier <= 2 ? 0.025 : 0);
+      this.ambienceGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.5);
+    }
+  }
+
+  private startAmbienceNodes(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.hearthSource) return;
+
+    // 4-second looping warm kiln hearth + dry Anatolian wind noise bed
+    const len = ctx.sampleRate * 4;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.03 * white) / 1.03;
+      const crackle = Math.random() > 0.9992 ? (Math.random() * 0.8 - 0.4) : 0;
+      data[i] = lastOut * 2.2 + crackle;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(340, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    const level = 0.04 + (this.collapseLevel / 100) * 0.05 + (this.literacyTier <= 2 ? 0.025 : 0);
+    gain.gain.setValueAtTime(level, ctx.currentTime);
+
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start();
+    this.hearthSource = src;
+    this.ambienceGain = gain;
+
+    // Sparse generative Hurrian Hymn No. 6 inspired lyre plucks (D Phrygian/Dorian pentatonic)
+    const schedulePluck = () => {
+      if (!this.ambienceActive || this.muted) return;
+      this.playHurrianLyreNote();
+      const delayMs = 4200 + Math.floor(Math.random() * 3800);
+      this.lyreTimer = window.setTimeout(schedulePluck, delayMs);
+    };
+    this.lyreTimer = window.setTimeout(schedulePluck, 1200);
+  }
+
+  private stopAmbienceNodes(): void {
+    if (this.lyreTimer !== null) {
+      window.clearTimeout(this.lyreTimer);
+      this.lyreTimer = null;
+    }
+    if (this.hearthSource) {
+      try {
+        this.hearthSource.stop();
+        this.hearthSource.disconnect();
+      } catch {
+        // Already stopped
+      }
+      this.hearthSource = null;
+    }
+    if (this.ambienceGain) {
+      this.ambienceGain.disconnect();
+      this.ambienceGain = null;
+    }
+  }
+
+  private playHurrianLyreNote(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Ancient Near Eastern heptatonic/pentatonic pitches (D3, F3, G3, A3, C4, D4)
+    const scale =
+      this.collapseLevel > 55
+        ? [146.83, 155.56, 196.0, 220.0, 261.63] // Darker Phrygian tension during collapse
+        : [146.83, 174.61, 196.0, 220.0, 293.66];
+    const freq = scale[Math.floor(Math.random() * scale.length)]!;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0006, now + 1.65);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 1.7);
   }
 
   /** Crisp wet-clay wooden stylus tap when stamping dispatch replies */
@@ -115,7 +232,6 @@ class KilnSoundEngine {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Furnace breath
     const len = Math.floor(ctx.sampleRate * 0.55);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = buf.getChannelData(0);
@@ -136,7 +252,6 @@ class KilnSoundEngine {
     src.connect(lp).connect(fg).connect(ctx.destination);
     src.start(now);
 
-    // Sparse plucked Hurrian lyre cadence (D3 - A3 - F4)
     const notes = [146.83, 220.0, 349.23];
     notes.forEach((freq, i) => {
       const t = now + 0.12 + i * 0.11;

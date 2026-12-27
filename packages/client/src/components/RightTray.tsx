@@ -4,6 +4,7 @@ import { useGameStore } from '../store/gameStore';
 export function RightTray() {
   const game = useGameStore((s) => s.game);
   const dispatch = useGameStore((s) => s.dispatch);
+  const setArchiveDrawerOpen = useGameStore((s) => s.setArchiveDrawerOpen);
 
   const forecast = computeTurnForecast(game);
   const latestTablet = game.firedTablets[game.firedTablets.length - 1];
@@ -106,6 +107,21 @@ export function RightTray() {
             ? `“${latestTablet.quote}”`
             : 'Wet clay tablets wait for the furnace. Every decree you seal will outlive your dynasty by 3,000 years.'}
         </p>
+
+        <button
+          type="button"
+          id="btn-open-archive-drawer"
+          style={{
+            background: 'rgb(255 247 236 / 0.1)',
+            color: '#E7D1A0',
+            borderColor: 'rgb(231 209 160 / 0.4)',
+            fontSize: '0.76rem',
+            paddingBlock: '5px',
+          }}
+          onClick={() => setArchiveDrawerOpen(true)}
+        >
+          Inspect Fired Clay Archive ({game.firedTablets.length})
+        </button>
 
         {canFireFromTray && (
           <button

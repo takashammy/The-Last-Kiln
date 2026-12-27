@@ -17,8 +17,10 @@ export function TopArchiveBar() {
   const highlightedResources = useGameStore((s) => s.highlightedResources);
   const archivistClarity = useGameStore((s) => s.archivistClarity);
   const muted = useGameStore((s) => s.muted);
+  const ambienceOn = useGameStore((s) => s.ambienceOn);
   const toggleArchivistClarity = useGameStore((s) => s.toggleArchivistClarity);
   const toggleMute = useGameStore((s) => s.toggleMute);
+  const toggleAmbience = useGameStore((s) => s.toggleAmbience);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
 
   const forecast = computeTurnForecast(game);
@@ -155,6 +157,16 @@ export function TopArchiveBar() {
           </button>
           <button
             type="button"
+            id="btn-ambience-toggle"
+            className="btn-subtle"
+            aria-pressed={ambienceOn}
+            onClick={toggleAmbience}
+            title="Toggle adaptive Hurrian lyre and crackling kiln hearth soundscape"
+          >
+            {ambienceOn ? 'Lyre On' : 'Lyre'}
+          </button>
+          <button
+            type="button"
             id="btn-audio-mute"
             className="btn-subtle"
             aria-pressed={muted}
@@ -168,8 +180,9 @@ export function TopArchiveBar() {
             id="btn-menu-title"
             className="btn-subtle"
             onClick={returnToTitle}
+            title="Return to Title Screen & Kingdom Selection"
           >
-            Chronicle
+            Menu
           </button>
         </div>
       </div>

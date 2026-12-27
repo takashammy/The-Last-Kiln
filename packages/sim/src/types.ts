@@ -161,6 +161,8 @@ export interface DispatchEffect {
   citadelIntegrity?: number;
   scribes?: number;
   ironPips?: number;
+  exodusArks?: number;
+  settledFederates?: number;
   pillarStability?: Partial<Record<PillarId, number>>;
   nodeTrust?: Partial<Record<NodeId, number>>;
   nodeStability?: Partial<Record<NodeId, number>>;
@@ -172,6 +174,7 @@ export interface DispatchEffect {
     label: string;
   };
   spawnRefugees?: number;
+  setFlag?: string;
   archiveQuote?: string;
 }
 
@@ -194,6 +197,8 @@ export interface ClayDispatch {
   arrivedTurn: number;
   title: string;
   body: string;
+  oralRumorNote?: string;
+  chainTag?: string;
   mandatory: boolean;
   answeredChoiceId?: string;
   choices: DispatchChoice[];
@@ -227,6 +232,7 @@ export interface PalaceDecreeSpec {
   galleysDelta?: number;
   chariotsDelta?: number;
   ironPipsDelta?: number;
+  settledFederatesDelta?: number;
   pillarStabilityDelta?: Partial<Record<PillarId, number>>;
   forceDowngradePillar?: PillarId;
   nodeTrustDelta?: Partial<Record<NodeId, number>>;
@@ -381,6 +387,7 @@ export interface GameState {
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
+  narrativeFlags: string[];
   pendingObligations: PendingObligation[];
 
   allocations: TurnAllocations;

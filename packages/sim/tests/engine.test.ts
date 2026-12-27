@@ -74,12 +74,52 @@ function playAutoTurn(state: GameState, preferIron = true): GameState {
 }
 
 describe('@last-kiln/sim deterministic headless engine', () => {
-  it('validates all 4 kingdoms and dispatch decks adhere to concise word budgets', () => {
+  it('validates all 4 kingdoms, 12 decrees, and 45+ unique dispatches within crisp word budgets', () => {
     expect(Object.keys(KINGDOMS)).toEqual(['ugarit', 'hattusa', 'egypt', 'alashiya']);
+    expect(DISPATCH_TEMPLATES.length).toBeGreaterThanOrEqual(45);
+    const ids = new Set(DISPATCH_TEMPLATES.map((d) => d.id));
+    expect(ids.size).toBe(DISPATCH_TEMPLATES.length);
     for (const d of DISPATCH_TEMPLATES) {
       const words = d.body.trim().split(/\s+/).length;
       expect(words).toBeGreaterThanOrEqual(35);
       expect(words).toBeLessThanOrEqual(95);
+    }
+  });
+
+  it('records narrative flags on choices and attaches conflicting oral rumors at Literacy Tier 1', () => {
+    let s = createInitialState({
+      kingdomId: 'ugarit',
+      mode: 'slice_6y',
+      seed: 'KILN-1191-RM7',
+      omens: ['scribe_plague'],
+    });
+    expect(s.pillars.literacy.tier).toBe(2);
+
+    // Advance to decrees and dismantle Literacy 2 -> 1
+    for (const d of s.activeDispatches) {
+      s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+    }
+    expect(s.narrativeFlags.length).toBeGreaterThan(0);
+
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'literacy', voluntary: true });
+    expect(s.pillars.literacy.tier).toBe(1);
+
+    s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+    if (s.activeCrisis && !s.activeCrisis.resolvedStanceId) {
+      s = applyAction(s, {
+        type: 'RESOLVE_CRISIS_STANCE',
+        stanceId: s.activeCrisis.stances.find((st) => st.available)!.id,
+      });
+    }
+    s = applyAction(s, { type: 'FIRE_KILN' });
+
+    expect(s.turn).toBe(2);
+    expect(s.activeDispatches.length).toBeGreaterThan(0);
+    // Every dispatch at Literacy Tier 1 carries a conflicting oral rumor warning
+    for (const d of s.activeDispatches) {
+      expect(Boolean(d.oralRumorNote)).toBe(true);
     }
   });
 

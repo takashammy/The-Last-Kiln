@@ -24,11 +24,17 @@
     z-index: 10;
   }
 
+  .archive-header > :not(.archive-header-cracks) {
+    position: relative;
+    z-index: 1;
+  }
+
   .archive-header-cracks {
     pointer-events: none;
     position: absolute;
     inset: 0;
-    opacity: var(--decay-crack-opacity);
+    z-index: 0;
+    opacity: calc(var(--decay-crack-opacity) * 0.36);
     transition: opacity 600ms ease;
   }
 
@@ -880,5 +886,80 @@
   .excavated-tablet[data-damaged='true'] {
     border-style: dashed;
     background: linear-gradient(150deg, #d7bfa0 0%, #bfa07a 100%);
+  }
+
+  /* =========================================================================
+     PHASE 2 POLISH: MAP INSPECTION CARD, CARGO FLOW PULSES, CYLINDER SEAL ROLL
+     ========================================================================= */
+  .map-inspect-card {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+    max-inline-size: 270px;
+    padding: 10px 12px;
+    background: rgb(27 23 20 / 0.92);
+    border: 1.5px solid var(--bronze-400);
+    border-radius: var(--radius-sharp);
+    box-shadow: 0 8px 24px rgb(15 12 10 / 0.45);
+    z-index: 8;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .relief-map-frame:not([data-motion-paused='true']) .trade-flow-pulse {
+      animation: wire-flow 3.8s linear infinite;
+    }
+    .relief-map-frame:not([data-motion-paused='true']) .trade-flow-pulse-fast {
+      animation: wire-flow 1.4s linear infinite;
+    }
+  }
+
+  @keyframes wire-flow {
+    from {
+      stroke-dashoffset: 48;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .chain-pill {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 7px;
+    border-radius: 2px;
+    background: var(--lapis-600);
+    color: var(--limestone-100);
+  }
+
+  .oral-rumor-strip {
+    padding: 9px 12px;
+    background: color-mix(in srgb, var(--clay-char) 12%, var(--surface-tablet));
+    border-inline-start: 3px solid var(--crimson-500);
+    font-size: 0.84rem;
+    font-style: italic;
+    color: var(--clay-char);
+  }
+
+  .seal-roll-btn {
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .seal-roll-fill {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    background: linear-gradient(90deg, #e89238 0%, #8e2420 100%);
+    opacity: 0.58;
+    pointer-events: none;
+  }
+
+  .seal-roll-label {
+    position: relative;
+    z-index: 1;
   }
 }

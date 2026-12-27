@@ -1,5 +1,5 @@
 import { PALACE_DECREES } from './data/decrees.js';
-import { DISPATCH_TEMPLATES } from './data/dispatches.js';
+import { DISPATCH_TEMPLATES, type DispatchTemplate } from './data/dispatches.js';
 import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
 import { buildEpilogueReport } from './epilogue.js';
 import {
@@ -21,7 +21,7 @@ import {
   WALL_REPAIR_GAIN,
   WALL_REPAIR_TIMBER,
 } from './forecast.js';
-import { chance, createPrng, generateSeedCode, nextInt, pick } from './prng.js';
+import { chance, createPrng, generateSeedCode, nextFloat, nextInt, pick } from './prng.js';
 import type {
   CampaignMode,
   ClayDispatch,
@@ -74,12 +74,49 @@ function cloneState(state: GameState): GameState {
   return JSON.parse(JSON.stringify(state)) as GameState;
 }
 
+const GENERIC_TIER1_RUMORS: readonly string[] = [
+  'Harbor porters swear the courier arrived half-drowned and spoke contradictory figures.',
+  'No clerk remains to verify the wax impression; two watchmen argue over its meaning.',
+  'Charcoal tally notches smeared in last night’s rain — exact quantities rest on oral gossip.',
+  'Refugees at the lower gate whisper the opposite of what this runner claims.',
+];
+
+function pickWeightedDispatch(
+  state: GameState,
+  items: readonly DispatchTemplate[],
+): DispatchTemplate {
+  let total = 0;
+  for (const item of items) {
+    total += item.weight;
+  }
+  const [r, nextP] = nextFloat(state.prng);
+  state.prng = nextP;
+  let cursor = r * total;
+  for (const item of items) {
+    cursor -= item.weight;
+    if (cursor <= 0) return item;
+  }
+  return items[items.length - 1]!;
+}
+
 function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
-  const candidates = DISPATCH_TEMPLATES.filter((t) => {
-    if (state.turn < t.minTurn || state.turn > t.maxTurn) return false;
-    // Avoid immediate repeats unless deck is nearly exhausted
-    if (state.seenDispatchTemplates.includes(t.id)) return false;
+  const tinCollapsed =
+    state.turn >= state.seedProfile.tinCollapseTurn ||
+    state.routes.carchemish_assyria.status === 'snapped';
+  const literacyTier = state.pillars.literacy.tier;
+
+  const matchesEligibility = (t: DispatchTemplate, ignoreSeen = false): boolean => {
+    if (!ignoreSeen && state.seenDispatchTemplates.includes(t.id)) return false;
     if (t.senderNode === state.homeNode) return false;
+    if (t.kingdomOnly && !t.kingdomOnly.includes(state.kingdomId)) return false;
+    if (t.requiresFlags && !t.requiresFlags.every((f) => state.narrativeFlags.includes(f))) {
+      return false;
+    }
+    if (t.forbidsFlags && t.forbidsFlags.some((f) => state.narrativeFlags.includes(f))) {
+      return false;
+    }
+    if (t.requiresMaxLiteracyTier && literacyTier > t.requiresMaxLiteracyTier) return false;
+    if (t.requiresTinCollapsed && !tinCollapsed) return false;
     if (t.requiresAliveNode && state.nodes[t.requiresAliveNode].status === 'fallen') {
       // Allow a haunting "Ghost Letter" arriving 1 turn after a city falls!
       const fallenTurn = state.nodes[t.requiresAliveNode].fallenTurn;
@@ -88,14 +125,16 @@ function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
       }
     }
     return true;
-  });
+  };
 
-  const pool =
-    candidates.length >= 2
-      ? candidates
-      : DISPATCH_TEMPLATES.filter((t) => t.senderNode !== state.homeNode);
+  const candidates = DISPATCH_TEMPLATES.filter(
+    (t) => state.turn >= t.minTurn && state.turn <= t.maxTurn && matchesEligibility(t, false),
+  );
 
-  // Diplomatic Order Tier 1 cuts off most foreign dispatches—leaving only palace/local ones
+  const fallbackPool = DISPATCH_TEMPLATES.filter((t) => matchesEligibility(t, true));
+  const pool = candidates.length >= 2 ? candidates : fallbackPool;
+
+  // Diplomatic Order Tier 1 cuts off most foreign dispatches—leaving palace, oral rumors & raiders
   const filteredPool =
     state.pillars.diplomacy.tier === 1
       ? pool.filter((t) => t.senderNode === 'palace' || t.seal === 'sea_peoples')
@@ -109,18 +148,26 @@ function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
   for (let i = 0; i < count; i++) {
     const remaining = usablePool.filter((t) => !usedIds.has(t.id));
     if (remaining.length === 0) break;
-    const [tpl, nextPrng] = pick(state.prng, remaining);
-    state.prng = nextPrng;
+    const tpl = pickWeightedDispatch(state, remaining);
     usedIds.add(tpl.id);
-    state.seenDispatchTemplates.push(tpl.id);
+    if (!state.seenDispatchTemplates.includes(tpl.id)) {
+      state.seenDispatchTemplates.push(tpl.id);
+    }
 
-    // Clear seen history when nearly cycled so 48-turn runs never starve for letters
-    if (state.seenDispatchTemplates.length >= DISPATCH_TEMPLATES.length - 2) {
+    // Clear seen history only when almost all eligible templates have been seen
+    if (state.seenDispatchTemplates.length >= DISPATCH_TEMPLATES.length - 4) {
       state.seenDispatchTemplates = [tpl.id];
     }
 
-    const literacyDelayPenalty = state.pillars.literacy.tier <= 2 ? 1 : 0;
+    const literacyDelayPenalty = literacyTier <= 2 ? 1 : 0;
     const lag = tpl.senderNode === 'palace' ? 0 : tpl.transitLag + literacyDelayPenalty;
+    let oralRumorNote = tpl.oralRumorNote;
+    if (!oralRumorNote && literacyTier === 1) {
+      const [rumor, nextP] = pick(state.prng, GENERIC_TIER1_RUMORS);
+      state.prng = nextP;
+      oralRumorNote = rumor;
+    }
+
     picked.push({
       id: `disp-${state.turn}-${i}-${tpl.id}`,
       templateId: tpl.id,
@@ -132,6 +179,8 @@ function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
       arrivedTurn: state.turn,
       title: tpl.title,
       body: tpl.body,
+      oralRumorNote: literacyTier <= 2 ? oralRumorNote : undefined,
+      chainTag: tpl.chainTag,
       mandatory: tpl.mandatory,
       choices: tpl.choices.map((c) => ({ ...c })),
       highlightNodes: [...tpl.highlightNodes],
@@ -240,6 +289,7 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
 
     activeDispatches: [],
     seenDispatchTemplates: [],
+    narrativeFlags: [],
     pendingObligations: [],
 
     allocations: defaultAllocations(),
@@ -1017,9 +1067,14 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       if (eff.spawnRefugees) {
         state.refugeesSaved += eff.spawnRefugees;
       }
-      // Special dispatch bonus for Exodus keel choice
-      if (choice.id === 'approve_secret_keels') {
-        state.exodusArks = Math.min(4, state.exodusArks + 1);
+      if (eff.exodusArks) {
+        state.exodusArks = Math.min(4, state.exodusArks + eff.exodusArks);
+      }
+      if (eff.settledFederates) {
+        state.settledFederates += eff.settledFederates;
+      }
+      if (eff.setFlag && !state.narrativeFlags.includes(eff.setFlag)) {
+        state.narrativeFlags.push(eff.setFlag);
       }
       if (eff.archiveQuote) {
         recordTablet(state, disp.title, eff.archiveQuote, 'dispatch');
@@ -1166,6 +1221,9 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         if (state.ironPips >= 12 && state.ironStage === 'none') {
           state.ironStage = 'early';
         }
+      }
+      if (decree.settledFederatesDelta) {
+        state.settledFederates += decree.settledFederatesDelta;
       }
       if (decree.pillarStabilityDelta) {
         for (const [pid, d] of Object.entries(decree.pillarStabilityDelta) as [PillarId, number][]) {

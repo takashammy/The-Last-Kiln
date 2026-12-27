@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   computeTurnForecast,
   PALACE_DECREES,
@@ -6,10 +7,102 @@ import {
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
 
+const HOLD_DURATION_MS = 460;
+
+function CylinderSealButton({
+  id,
+  disabled,
+  signed,
+  label,
+  fastMode,
+  onSeal,
+}: {
+  id: string;
+  disabled: boolean;
+  signed: boolean;
+  label: string;
+  fastMode: boolean;
+  onSeal: () => void;
+}) {
+  const [progress, setProgress] = useState(0);
+  const rafRef = useRef<number | null>(null);
+  const startRef = useRef<number>(0);
+  const sealedRef = useRef(false);
+
+  const cancelHold = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setProgress(0);
+  };
+
+  useEffect(() => () => cancelHold(), []);
+
+  const beginHold = () => {
+    if (disabled || signed) return;
+    if (fastMode || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onSeal();
+      return;
+    }
+    sealedRef.current = false;
+    startRef.current = performance.now();
+    const step = (now: number) => {
+      const pct = Math.min(1, (now - startRef.current) / HOLD_DURATION_MS);
+      setProgress(pct);
+      if (pct >= 1) {
+        rafRef.current = null;
+        if (!sealedRef.current) {
+          sealedRef.current = true;
+          setProgress(0);
+          onSeal();
+        }
+        return;
+      }
+      rafRef.current = requestAnimationFrame(step);
+    };
+    rafRef.current = requestAnimationFrame(step);
+  };
+
+  return (
+    <button
+      type="button"
+      id={id}
+      className={signed ? 'btn-subtle' : 'btn-seal-action seal-roll-btn'}
+      disabled={disabled}
+      onPointerDown={(e) => {
+        if (e.button === 0) beginHold();
+      }}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onKeyDown={(e) => {
+        // Native keyboard accessibility: Enter/Space triggers seal directly
+        if ((e.key === 'Enter' || e.key === ' ') && !disabled && !signed) {
+          e.preventDefault();
+          onSeal();
+        }
+      }}
+    >
+      {!signed && progress > 0 && (
+        <span
+          className="seal-roll-fill"
+          style={{ transform: `scaleX(${progress})` }}
+          aria-hidden="true"
+        />
+      )}
+      <span className="seal-roll-label">
+        {progress > 0 ? 'Rolling Cylinder Seal Into Clay...' : label}
+      </span>
+    </button>
+  );
+}
+
 export function PalaceDecreesStage() {
   const game = useGameStore((s) => s.game);
   const dispatch = useGameStore((s) => s.dispatch);
   const openDismantleModal = useGameStore((s) => s.openDismantleModal);
+  const [fastSealMode, setFastSealMode] = useState(false);
 
   const forecast = computeTurnForecast(game);
 
@@ -88,20 +181,33 @@ export function PalaceDecreesStage() {
       )}
 
       <div className="panel-surface" style={{ padding: '14px 16px' }}>
-        <div className="stepper-row" style={{ marginBlockEnd: '12px' }}>
+        <div className="stepper-row" style={{ marginBlockEnd: '12px', flexWrap: 'wrap' }}>
           <div>
-            <h2 className="panel-title">Emergency Palace Decrees</h2>
+            <h2 className="panel-title">Emergency Palace Decrees ({PALACE_DECREES.length})</h2>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Rolling your Royal Cylinder Seal enacts a decree immediately and bakes its words into clay for archaeologists 3,000 years later.
+              {fastSealMode
+                ? 'Click any seal to enact immediately and bake its words into clay for archaeologists 3,000 years later.'
+                : 'Press & hold (0.5s) to roll your Royal Cylinder Seal across wet clay—no undo once impressed.'}
             </p>
           </div>
-          <button
-            type="button"
-            className="btn-subtle"
-            onClick={() => dispatch({ type: 'RETURN_TO_RELIEF_MAP' })}
-          >
-            ← Adjust Map Allocations
-          </button>
+          <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              id="btn-fast-seal-toggle"
+              className="btn-subtle"
+              aria-pressed={fastSealMode}
+              onClick={() => setFastSealMode((f) => !f)}
+            >
+              {fastSealMode ? '✓ Fast Click Seal' : 'Hold-to-Roll Seal'}
+            </button>
+            <button
+              type="button"
+              className="btn-subtle"
+              onClick={() => dispatch({ type: 'RETURN_TO_RELIEF_MAP' })}
+            >
+              ← Adjust Map Allocations
+            </button>
+          </div>
         </div>
 
         <div className="decree-grid">
@@ -119,6 +225,17 @@ export function PalaceDecreesStage() {
             }
 
             const disabled = signedThisTurn || alreadyUsedOnce || Boolean(missingPillar) || unaffordable;
+            const buttonLabel = signedThisTurn
+              ? '✓ Sealed in Wet Clay'
+              : alreadyUsedOnce
+                ? 'Already Enacted'
+                : missingPillar
+                  ? `Requires ${PILLAR_META[d.requiresPillar!.id].shortName} T${d.requiresPillar!.minTier}+`
+                  : unaffordable
+                    ? 'Insufficient Stockpile'
+                    : fastSealMode
+                      ? 'Stamp Cylinder Seal'
+                      : 'Hold to Roll Cylinder Seal';
 
             return (
               <article key={d.id} className="decree-card" data-signed={signedThisTurn}>
@@ -144,23 +261,14 @@ export function PalaceDecreesStage() {
                   >
                     {d.mechanicalTag}
                   </div>
-                  <button
-                    type="button"
+                  <CylinderSealButton
                     id={`btn-decree-${d.id}`}
-                    className={signedThisTurn ? 'btn-subtle' : 'btn-seal-action'}
                     disabled={disabled}
-                    onClick={() => dispatch({ type: 'ENACT_DECREE', decreeId: d.id })}
-                  >
-                    {signedThisTurn
-                      ? '✓ Sealed in Wet Clay'
-                      : alreadyUsedOnce
-                        ? 'Already Enacted'
-                        : missingPillar
-                          ? `Requires ${PILLAR_META[d.requiresPillar!.id].shortName} T${d.requiresPillar!.minTier}+`
-                          : unaffordable
-                            ? 'Insufficient Stockpile'
-                            : 'Roll Royal Cylinder Seal'}
-                  </button>
+                    signed={signedThisTurn}
+                    label={buttonLabel}
+                    fastMode={fastSealMode}
+                    onSeal={() => dispatch({ type: 'ENACT_DECREE', decreeId: d.id })}
+                  />
                 </div>
               </article>
             );
