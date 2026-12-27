@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { CHAIN_AND_KINGDOM_DISPATCHES } from './dispatchesChains.js';
 import { CORE_DISPATCHES, type DispatchTemplate } from './dispatchesCore.js';
+import { KINGDOM_DISPATCHES } from './dispatchesKingdoms.js';
+import { REBIRTH_AND_COURT_DISPATCHES } from './dispatchesRebirth.js';
 
 export type { DispatchTemplate };
 
@@ -105,6 +107,7 @@ const DispatchTemplateSchema = z.object({
   highlightResources: z.array(ResourceIdEnum),
   requiresAliveNode: NodeIdEnum.optional(),
   kingdomOnly: z.array(KingdomIdEnum).optional(),
+  eraOnly: z.enum(['bronze_collapse', 'iron_rebirth']).optional(),
   requiresFlags: z.array(z.string()).optional(),
   forbidsFlags: z.array(z.string()).optional(),
   requiresMaxLiteracyTier: PillarTierEnum.optional(),
@@ -115,4 +118,6 @@ const DispatchTemplateSchema = z.object({
 export const DISPATCH_TEMPLATES: DispatchTemplate[] = [
   ...CORE_DISPATCHES,
   ...CHAIN_AND_KINGDOM_DISPATCHES,
+  ...KINGDOM_DISPATCHES,
+  ...REBIRTH_AND_COURT_DISPATCHES,
 ].map((d) => DispatchTemplateSchema.parse(d));

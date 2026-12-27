@@ -20,7 +20,7 @@ export const SCRAP_BATCH_TIMBER = 2;
 export const SCRAP_BATCH_OUTPUT = 7;
 
 export const WALL_REPAIR_TIMBER = 25;
-export const WALL_REPAIR_GAIN = 18;
+export const WALL_REPAIR_GAIN = 13;
 
 export function getIronResearchCost(state: GameState): { timber: number; silver: number; pipsGain: number } {
   const timberBase = state.kingdomId === 'hattusa' ? 30 : 40;
@@ -360,14 +360,17 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   const galleysHome = Math.max(0, state.galleysTotal - galleysAssigned);
   const chariotsHome = Math.max(0, state.chariotsTotal - chariotsAssigned);
   const combatMult = getMetallurgyCombatMultiplier(state);
-  const egyptBonus = state.kingdomId === 'egypt' ? 1.2 : 1.0;
+  const egyptBonus = state.kingdomId === 'egypt' ? 1.12 : 1.0;
   const wallFactor = 0.55 + (state.citadelIntegrity / 100) * 0.45;
   const federateBonus = state.settledFederates * 12;
   const marshalBonus = state.ministers?.marshal?.status === 'loyal' ? 10 : 0;
+  const ambushBonus =
+    state.kingdomId === 'egypt' && (state.kingdomState?.nileAmbushCharges ?? 0) > 0 ? 22 : 0;
   const homeDefensePower = Math.round(
     ((galleysHome * 12 + chariotsHome * 15 + Math.max(0, projected.bronze) * 0.45) * combatMult +
       federateBonus +
-      marshalBonus) *
+      marshalBonus +
+      ambushBonus) *
       wallFactor *
       egyptBonus,
   );

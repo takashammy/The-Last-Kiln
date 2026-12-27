@@ -1,4 +1,5 @@
 import { useGameStore } from '../store/gameStore';
+import { VIGNETTES } from '../assets/vignettes';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
 export function ReckoningStage() {
@@ -9,20 +10,26 @@ export function ReckoningStage() {
   const readyToFireKiln = !crisis || Boolean(crisis.resolvedStanceId);
 
   const vignetteSrc = !crisis
-    ? '/assets/vignette-kiln-archive.png'
+    ? game.era === 'iron_rebirth'
+      ? VIGNETTES.ironDawn
+      : VIGNETTES.kilnArchive
     : crisis.kind === 'sea_peoples_raid'
-      ? '/assets/vignette-sea-peoples.png'
+      ? VIGNETTES.seaPeoples
       : crisis.kind === 'earthquake'
-        ? '/assets/vignette-earthquake.png'
-        : '/assets/vignette-kiln-archive.png';
+        ? VIGNETTES.earthquake
+        : VIGNETTES.kilnArchive;
 
   const vignetteAlt = !crisis
-    ? 'Engraved terracotta royal baking kiln glowing beside stacked clay tablets in the archive chamber'
+    ? game.era === 'iron_rebirth'
+      ? 'Carved relief of an Iron Age smith drawing a forged blade from a bloomery furnace at sunrise'
+      : 'Engraved terracotta royal baking kiln glowing beside stacked clay tablets in the archive chamber'
     : crisis.kind === 'sea_peoples_raid'
       ? 'Carved stone relief of horned-helmet Sea Peoples war galleys closing on a fortified Mediterranean harbor'
       : crisis.kind === 'earthquake'
         ? 'Carved limestone colonnade fracturing and amphorae shattering during an Aegean earthquake storm'
-        : 'Royal archive chamber dimly lit by embers during a palace conspiracy';
+        : crisis.kind === 'labor_strike'
+          ? 'Royal archive chamber dimly lit as necropolis artisans strike for unpaid grain rations'
+          : 'Royal archive chamber dimly lit by embers during a palace conspiracy';
 
   return (
     <section

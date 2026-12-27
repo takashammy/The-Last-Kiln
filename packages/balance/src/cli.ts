@@ -104,6 +104,46 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
     if (forecast.unmetBronzeDeficit > 0 && !s.enactedDecreeIds.includes('melt_temple_bronze')) {
       s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'melt_temple_bronze' });
     }
+    // Kingdom signature decrees
+    if (
+      s.kingdomId === 'alashiya' &&
+      s.stockpile.grain < 220 &&
+      s.stockpile.copper >= 35 &&
+      !s.signedDecreesThisTurn.includes('alashiya_copper_embargo')
+    ) {
+      s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'alashiya_copper_embargo' });
+    } else if (
+      s.kingdomId === 'egypt' &&
+      s.kingdomState.nileAmbushCharges === 0 &&
+      s.stockpile.timber >= 55 &&
+      s.stockpile.silver >= 50 &&
+      !s.signedDecreesThisTurn.includes('egypt_nile_delta_ambush')
+    ) {
+      s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'egypt_nile_delta_ambush' });
+    } else if (
+      s.kingdomId === 'hattusa' &&
+      s.stockpile.grain < 160 &&
+      !s.enactedDecreeIds.includes('hattusa_prune_vassals')
+    ) {
+      s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'hattusa_prune_vassals' });
+    } else if (
+      s.kingdomId === 'ugarit' &&
+      s.stockpile.silver < 120 &&
+      s.stockpile.copper >= 30 &&
+      !s.signedDecreesThisTurn.includes('ugarit_crossroads_brokerage')
+    ) {
+      s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'ugarit_crossroads_brokerage' });
+    }
+    if (
+      bot === 'iron_pivot' &&
+      s.pillars.literacy.tier === 2 &&
+      s.pillars.literacy.stability < 40 &&
+      s.stockpile.silver >= 90 &&
+      s.stockpile.timber >= 25 &&
+      !s.signedDecreesThisTurn.includes('commission_archive_copies')
+    ) {
+      s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'commission_archive_copies' });
+    }
     for (const pid of [...s.pendingPillarDowngrades]) {
       s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: pid, voluntary: false });
     }
@@ -128,7 +168,10 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
   if (s.phase === 'seasons_reckoning') {
     if (s.activeCrisis && !s.activeCrisis.resolvedStanceId) {
       let stance = s.activeCrisis.stances.find((st) => st.available)!;
-      if (bot === 'federator') {
+      if (s.activeCrisis.kind === 'labor_strike') {
+        const pay = s.activeCrisis.stances.find((st) => st.id === 'pay_grain_arrears' && st.available);
+        if (pay && bot !== 'novice') stance = pay;
+      } else if (bot === 'federator') {
         const fed = s.activeCrisis.stances.find((st) => st.id === 'settle_federates' && st.available);
         if (fed) stance = fed;
       } else if (bot === 'novice') {

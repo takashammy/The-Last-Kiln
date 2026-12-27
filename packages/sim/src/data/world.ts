@@ -237,7 +237,7 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
       grain: 560,
       copper: 50,
       tin: 6,
-      timber: 95,
+      timber: 85,
       silver: 420,
       bronze: 48,
     },
@@ -253,7 +253,7 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     startingScribes: 24,
     startingIronPips: 0,
     baseHarvestGrain: 370,
-    basePopulationGrainUpkeep: 95,
+    basePopulationGrainUpkeep: 108,
   },
   alashiya: {
     id: 'alashiya',
@@ -267,7 +267,7 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     uniqueMechanicTitle: 'Copper Monopoly Mines',
     uniqueMechanicDesc: 'Yields +45 Copper every season automatically and earns +35% more grain or silver when exporting copper.',
     startingStockpile: {
-      grain: 330,
+      grain: 370,
       copper: 155,
       tin: 5,
       timber: 120,
@@ -285,7 +285,7 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     startingChariots: 1,
     startingScribes: 15,
     startingIronPips: 2,
-    baseHarvestGrain: 210,
+    baseHarvestGrain: 245,
     basePopulationGrainUpkeep: 66,
   },
 };

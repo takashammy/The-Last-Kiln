@@ -313,4 +313,100 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(a.seedProfile.tinCollapseTurn).toBe(b.seedProfile.tinCollapseTurn);
     expect(a.seedProfile.droughtEpicenter).toBe('levant');
   });
+
+  it('enforces kingdom-exclusive signature decrees and Egypt Nile Mouth Ambush defense/consumption', () => {
+    // Reject foreign exclusive decrees
+    let ugarit = createInitialState({ kingdomId: 'ugarit', mode: 'full_12y', seed: 'KILN-SIG-1' });
+    ugarit.phase = 'palace_decrees';
+    const beforeReject = ugarit.stockpile.grain;
+    ugarit = applyAction(ugarit, { type: 'ENACT_DECREE', decreeId: 'alashiya_copper_embargo' });
+    expect(ugarit.stockpile.grain).toBe(beforeReject);
+    expect(ugarit.enactedDecreeIds).not.toContain('alashiya_copper_embargo');
+
+    // Accept Ugarit's own brokerage decree
+    ugarit.stockpile.copper = 40;
+    ugarit = applyAction(ugarit, { type: 'ENACT_DECREE', decreeId: 'ugarit_crossroads_brokerage' });
+    expect(ugarit.kingdomState.brokerageCount).toBe(1);
+
+    // Accept Hattusa's own vassal pruning decree
+    let hattusa = createInitialState({ kingdomId: 'hattusa', mode: 'full_12y', seed: 'KILN-SIG-2' });
+    hattusa.phase = 'palace_decrees';
+    hattusa = applyAction(hattusa, { type: 'ENACT_DECREE', decreeId: 'hattusa_prune_vassals' });
+    expect(hattusa.kingdomState.vassalsPruned).toBe(true);
+
+    // Accept Alashiya's own copper embargo decree
+    let alashiya = createInitialState({ kingdomId: 'alashiya', mode: 'full_12y', seed: 'KILN-SIG-3' });
+    alashiya.phase = 'palace_decrees';
+    const alaGrain = alashiya.stockpile.grain;
+    alashiya = applyAction(alashiya, { type: 'ENACT_DECREE', decreeId: 'alashiya_copper_embargo' });
+    expect(alashiya.stockpile.grain).toBe(alaGrain + 155);
+    expect(alashiya.kingdomState.copperEmbargoesUsed).toBe(1);
+
+    // Egypt starts with 1 Nile Ambush charge; boosts defense and decrements on raid
+    let egypt = createInitialState({ kingdomId: 'egypt', mode: 'full_12y', seed: 'KILN-SIG-4' });
+    expect(egypt.kingdomState.nileAmbushCharges).toBe(1);
+    const armedDef = computeTurnForecast(egypt).homeDefensePower;
+    egypt.kingdomState.nileAmbushCharges = 0;
+    const unarmedDef = computeTurnForecast(egypt).homeDefensePower;
+    expect(armedDef).toBeGreaterThan(unarmedDef);
+
+    // Arm via decree and trigger raid consumption
+    egypt.phase = 'palace_decrees';
+    egypt.stockpile.timber = 100;
+    egypt.stockpile.silver = 100;
+    egypt = applyAction(egypt, { type: 'ENACT_DECREE', decreeId: 'egypt_nile_delta_ambush' });
+    expect(egypt.kingdomState.nileAmbushCharges).toBe(1);
+
+    egypt.seaPeoplesWaves = [
+      {
+        id: 'wave-test-egypt',
+        group: 'sherden',
+        strength: 30,
+        targetNode: 'pi_ramesses',
+        arrivesOnTurn: 1,
+        origin: 'Test Sea',
+        kind: 'fleet',
+      },
+    ];
+    egypt = applyAction(egypt, { type: 'ADVANCE_TO_RECKONING' });
+    expect(egypt.activeCrisis?.kind).toBe('sea_peoples_raid');
+    egypt = applyAction(egypt, { type: 'RESOLVE_CRISIS_STANCE', stanceId: 'sally_force' });
+    expect(egypt.kingdomState.nileAmbushCharges).toBe(0);
+    expect(egypt.activeCrisis?.outcomeText).toContain('Nile Mouth Ambush sprung!');
+  });
+
+  it('keeps Act IV eraOnly iron_rebirth dispatches gated to iron_rebirth era', () => {
+    const rebirthIds = new Set(
+      DISPATCH_TEMPLATES.filter((d) => d.eraOnly === 'iron_rebirth').map((d) => d.id),
+    );
+    expect(rebirthIds.size).toBeGreaterThanOrEqual(20);
+
+    // Act I-III must never draw eraOnly: iron_rebirth dispatches
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'grand_24y', seed: 'KILN-ERA-1' });
+    for (const d of s.activeDispatches) {
+      expect(rebirthIds.has(d.templateId)).toBe(false);
+    }
+
+    // Transition to Act IV (Turn 49) and verify at least one Act IV dispatch appears across samples
+    let sawRebirth = false;
+    for (let seedIdx = 0; seedIdx < 6 && !sawRebirth; seedIdx++) {
+      let t = createInitialState({
+        kingdomId: 'ugarit',
+        mode: 'grand_24y',
+        seed: `KILN-ERA-ACT4-${seedIdx}`,
+      });
+      t.turn = 48;
+      t.phase = 'seasons_reckoning';
+      t.activeCrisis = null;
+      t.stockpile.grain = 600;
+      t.stockpile.silver = 500;
+      t.stockpile.timber = 300;
+      t = applyAction(t, { type: 'FIRE_KILN' });
+      expect(t.era).toBe('iron_rebirth');
+      if (t.activeDispatches.some((d) => rebirthIds.has(d.templateId))) {
+        sawRebirth = true;
+      }
+    }
+    expect(sawRebirth).toBe(true);
+  });
 });

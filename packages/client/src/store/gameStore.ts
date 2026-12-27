@@ -28,6 +28,7 @@ function loadSavedState(): GameState | null {
       parsed.pillars &&
       parsed.districts &&
       parsed.ministers &&
+      parsed.kingdomState &&
       parsed.scenarioId &&
       parsed.writingScript &&
       parsed.era

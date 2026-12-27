@@ -1,4 +1,5 @@
 import { exportChronicleSnapshot, KINGDOMS, type EpilogueReport, type GameState } from '@last-kiln/sim';
+import { VIGNETTES } from '../assets/vignettes';
 import { useGameStore } from '../store/gameStore';
 
 function downloadExcavationPng(game: GameState, report: EpilogueReport) {
@@ -118,6 +119,30 @@ export function EpilogueView() {
   if (!report) return null;
   const kingdom = KINGDOMS[game.kingdomId];
 
+  const endingVignettes: Record<EpilogueReport['endingId'], { src: string; alt: string }> = {
+    iron_dawn: {
+      src: VIGNETTES.ironDawn,
+      alt: 'Carved relief of a smith pulling a glowing iron blade from a stone bloomery furnace at sunrise',
+    },
+    exodus_fleet: {
+      src: VIGNETTES.exodusFleet,
+      alt: 'Carved relief of four cedar ark ships sailing from a burning coastal harbor carrying archive chests',
+    },
+    new_peoples: {
+      src: VIGNETTES.newPeoples,
+      alt: 'Carved relief of a Bronze Age king and feathered-headdress Sea Peoples envoy clasping hands beside a stone gate',
+    },
+    hollow_fortress: {
+      src: VIGNETTES.hollowFortress,
+      alt: 'Carved relief of a sealed hilltop citadel above an empty, ship-less Mediterranean sea',
+    },
+    kiln_baked_silence: {
+      src: VIGNETTES.kilnArchive,
+      alt: 'Excavated Bronze Age royal kiln chamber with recovered clay tablets',
+    },
+  };
+  const vignette = endingVignettes[report.endingId];
+
   return (
     <main className="epilogue-dossier">
       <header className="folio-hero-grid">
@@ -152,10 +177,7 @@ export function EpilogueView() {
           </div>
         </div>
         <figure className="vignette-frame hero-vignette">
-          <img
-            src="/assets/vignette-kiln-archive.png"
-            alt="Excavated Bronze Age royal kiln chamber with recovered clay tablets"
-          />
+          <img src={vignette.src} alt={vignette.alt} />
         </figure>
       </header>
 

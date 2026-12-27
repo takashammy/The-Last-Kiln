@@ -8,6 +8,8 @@ import {
   type OmenId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { VIGNETTES } from '../assets/vignettes';
+import { SealMedallion } from './Glyphs';
 
 const KINGDOM_IDS: KingdomId[] = ['ugarit', 'hattusa', 'egypt', 'alashiya'];
 
@@ -78,7 +80,7 @@ export function TitleScreen() {
 
         <figure className="vignette-frame hero-vignette">
           <img
-            src="/assets/vignette-kiln-archive.png"
+            src={VIGNETTES.kilnArchive}
             alt="Engraved Bronze Age terracotta royal baking kiln surrounded by stacked clay tablets and stone cylinder seals inside a limestone archive chamber"
           />
         </figure>
@@ -106,9 +108,12 @@ export function TitleScreen() {
                 onClick={() => setKingdomId(id)}
               >
                 <div className="stepper-row">
-                  <strong className="display-font" style={{ fontSize: '1.06rem' }}>
-                    {k.name}
-                  </strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <SealMedallion seal={id} size={34} />
+                    <strong className="display-font" style={{ fontSize: '1.06rem' }}>
+                      {k.name}
+                    </strong>
+                  </div>
                   <span className="risk-tag">{k.difficulty}</span>
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--clay-baked)', fontWeight: 600 }}>

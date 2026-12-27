@@ -238,6 +238,7 @@ export interface PalaceDecreeSpec {
   repeatable: boolean;
   minTurn?: number;
   requiresPillar?: { id: PillarId; minTier: PillarTier };
+  kingdomOnly?: KingdomId[];
   resourceDelta?: Partial<Stockpile>;
   legitimacyDelta?: number;
   citadelDelta?: number;
@@ -416,6 +417,13 @@ export interface ChronicleSnapshot {
   firedTablets: FiredTabletRecord[];
 }
 
+export interface KingdomState {
+  nileAmbushCharges: number; // Egypt: 0..2, each grants +22 defense on next raid and consumes 1 on raid resolution
+  vassalsPruned: boolean; // Hattusa
+  brokerageCount: number; // Ugarit
+  copperEmbargoesUsed: number; // Alashiya
+}
+
 export interface GameState {
   version: number;
   scenarioId: ScenarioPackId;
@@ -428,6 +436,7 @@ export interface GameState {
   season: Season;
   phase: TurnPhase;
   kingdomId: KingdomId;
+  kingdomState: KingdomState;
   homeNode: NodeId;
   mode: CampaignMode;
   omens: OmenId[];

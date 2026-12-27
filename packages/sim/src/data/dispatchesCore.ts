@@ -1,4 +1,4 @@
-import type { DispatchChoice, KingdomId, NodeId, PillarTier, ResourceId, SealEmblem } from '../types.js';
+import type { CampaignEra, DispatchChoice, KingdomId, NodeId, PillarTier, ResourceId, SealEmblem } from '../types.js';
 
 export interface DispatchTemplate {
   id: string;
@@ -19,6 +19,7 @@ export interface DispatchTemplate {
   highlightResources: ResourceId[];
   requiresAliveNode?: NodeId;
   kingdomOnly?: KingdomId[];
+  eraOnly?: CampaignEra;
   requiresFlags?: string[];
   forbidsFlags?: string[];
   requiresMaxLiteracyTier?: PillarTier;

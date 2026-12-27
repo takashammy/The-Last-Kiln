@@ -2,12 +2,44 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'vignette-dev-cache',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url && req.url.startsWith('/src/assets/') && req.url.includes('.png')) {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          }
+          next();
+        });
+      },
+    },
+  ],
   server: {
     port: 5173,
     host: true,
   },
   build: {
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/zustand')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/zod')) {
+            return 'vendor-zod';
+          }
+          if (
+            id.includes('/packages/sim/src/data/dispatches') ||
+            id.includes('/packages/sim/dist/data/dispatches')
+          ) {
+            return 'sim-narrative';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

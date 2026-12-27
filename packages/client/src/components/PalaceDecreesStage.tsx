@@ -109,6 +109,9 @@ export function PalaceDecreesStage() {
   const forecast = computeTurnForecast(game);
   const hasPlotting = Object.values(game.ministers).some((m) => m.status === 'plotting');
   const isRebirth = game.era === 'iron_rebirth';
+  const visibleDecrees = PALACE_DECREES.filter(
+    (d) => !d.kingdomOnly || d.kingdomOnly.includes(game.kingdomId),
+  );
 
   return (
     <section aria-label="Phase 3: Palace Decrees & Reverse-Tech Triage" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -121,7 +124,7 @@ export function PalaceDecreesStage() {
           className="subtab-btn"
           onClick={() => setSubTab('decrees')}
         >
-          Palace Decrees ({PALACE_DECREES.length})
+          Palace Decrees ({visibleDecrees.length})
         </button>
         <button
           type="button"
@@ -134,6 +137,22 @@ export function PalaceDecreesStage() {
           {isRebirth ? 'Iron Rebirth, Salvage & Court' : 'District Salvage & Royal Court'}
           {(hasPlotting || isRebirth) && <span className="alert-dot" aria-label="Action available" />}
         </button>
+        {game.kingdomId === 'egypt' && (
+          <span
+            id="badge-nile-ambush-p3"
+            className="meter-pill tabular"
+            style={{
+              marginInlineStart: 'auto',
+              borderColor:
+                game.kingdomState.nileAmbushCharges > 0 ? 'var(--bronze-600)' : 'var(--border-hairline)',
+              color:
+                game.kingdomState.nileAmbushCharges > 0 ? 'var(--bronze-700, #6f4c16)' : 'var(--text-muted)',
+              fontSize: '0.72rem',
+            }}
+          >
+            Nile Ambush: <strong>{game.kingdomState.nileAmbushCharges}/2 Armed</strong>
+          </span>
+        )}
       </div>
 
       {subTab === 'court' ? (
@@ -215,7 +234,7 @@ export function PalaceDecreesStage() {
       <div className="panel-surface" style={{ padding: '14px 16px' }}>
         <div className="stepper-row" style={{ marginBlockEnd: '12px', flexWrap: 'wrap' }}>
           <div>
-            <h2 className="panel-title">Emergency Palace Decrees ({PALACE_DECREES.length})</h2>
+            <h2 className="panel-title">Emergency Palace Decrees ({visibleDecrees.length})</h2>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
               {fastSealMode
                 ? 'Click any seal to enact immediately and bake its words into clay for archaeologists 3,000 years later.'
@@ -243,7 +262,7 @@ export function PalaceDecreesStage() {
         </div>
 
         <div className="decree-grid">
-          {PALACE_DECREES.map((d) => {
+          {visibleDecrees.map((d) => {
             const signedThisTurn = game.signedDecreesThisTurn.includes(d.id);
             const alreadyUsedOnce = !d.repeatable && game.enactedDecreeIds.includes(d.id);
             const missingPillar =
@@ -269,10 +288,29 @@ export function PalaceDecreesStage() {
                       ? 'Stamp Cylinder Seal'
                       : 'Hold to Roll Cylinder Seal';
 
+            const isSignature = Boolean(d.kingdomOnly);
             return (
-              <article key={d.id} className="decree-card" data-signed={signedThisTurn}>
+              <article
+                key={d.id}
+                className="decree-card"
+                data-signed={signedThisTurn}
+                style={
+                  isSignature
+                    ? {
+                        borderColor: 'var(--bronze-600)',
+                        background:
+                          'linear-gradient(160deg, color-mix(in srgb, var(--bronze-100, #efe4c8) 65%, var(--surface-panel)) 0%, var(--surface-panel) 100%)',
+                      }
+                    : undefined
+                }
+              >
                 <div>
-                  <div className="decree-kicker">{d.inscription}</div>
+                  <div
+                    className="decree-kicker"
+                    style={isSignature ? { color: 'var(--bronze-700, #7c5416)' } : undefined}
+                  >
+                    {d.inscription}
+                  </div>
                   <h3 className="display-font" style={{ fontSize: '0.96rem', marginBlock: '4px' }}>
                     {d.title}
                   </h3>

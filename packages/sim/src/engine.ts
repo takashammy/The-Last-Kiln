@@ -118,6 +118,7 @@ function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
     if (!ignoreSeen && state.seenDispatchTemplates.includes(t.id)) return false;
     if (t.senderNode === state.homeNode) return false;
     if (t.kingdomOnly && !t.kingdomOnly.includes(state.kingdomId)) return false;
+    if (t.eraOnly && t.eraOnly !== state.era) return false;
     if (t.requiresFlags && !t.requiresFlags.every((f) => state.narrativeFlags.includes(f))) {
       return false;
     }
@@ -276,6 +277,12 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
     season: 'spring',
     phase: 'kiln_desk',
     kingdomId,
+    kingdomState: {
+      nileAmbushCharges: kingdomId === 'egypt' ? 1 : 0,
+      vassalsPruned: false,
+      brokerageCount: 0,
+      copperEmbargoesUsed: 0,
+    },
     homeNode: kingdom.homeNode,
     mode,
     omens,
@@ -470,13 +477,20 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
     const canFederate = state.pillars.diplomacy.tier >= 2 && state.stockpile.grain >= 60;
     const canBribe = state.stockpile.silver >= 75;
 
+    const effectiveStrength =
+      state.kingdomId === 'egypt' ? Math.min(92, wave.strength + 8) : wave.strength;
+    const ambushNote =
+      state.kingdomId === 'egypt' && state.kingdomState.nileAmbushCharges > 0
+        ? ` Nile Mouth Ambush armed (${state.kingdomState.nileAmbushCharges} charge${state.kingdomState.nileAmbushCharges > 1 ? 's' : ''}, +22 defense included).`
+        : '';
+
     return {
       id: `crisis-raid-${state.turn}`,
       kind: 'sea_peoples_raid',
       title: `${groupName} ${wave.kind === 'fleet' ? 'Armada' : 'Migrant Column'} at the Gate`,
-      description: `Displaced ${groupName} warriors (${wave.strength} strength) from ${wave.origin} strike ${state.nodes[state.homeNode].name}. Your Home Defense stands at ${forecastDefense}. Choose your tactical stance.`,
+      description: `Displaced ${groupName} warriors (${effectiveStrength} strength${state.kingdomId === 'egypt' ? ', incl. Libyan two-front pressure' : ''}) from ${wave.origin} strike ${state.nodes[state.homeNode].name}. Your Home Defense stands at ${forecastDefense}.${ambushNote} Choose your tactical stance.`,
       targetNode: state.homeNode,
-      severity: wave.strength,
+      severity: effectiveStrength,
       group: wave.group,
       stances: [
         {
@@ -485,9 +499,9 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
           requirementText: 'Maritime ≥ T3, 1+ Home Galley, 8 Bronze',
           available: canSally,
           lockedReason: !canSally ? 'Requires Maritime T3+, 1 unescorted Home Galley & 8 Bronze' : undefined,
-          riskLabel: forecastDefense >= wave.strength ? 'Low Risk' : 'High Risk',
+          riskLabel: forecastDefense >= effectiveStrength ? 'Low Risk' : 'High Risk',
           summary:
-            forecastDefense >= wave.strength
+            forecastDefense >= effectiveStrength
               ? 'Decisive counter-strike: shatter the force cleanly (-8 Bronze, +10 Legitimacy).'
               : 'Outnumbered sally: heavy bronze/hull losses (-14 Bronze, moderate wall damage).',
         },
@@ -608,6 +622,45 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
             available: true,
             riskLabel: 'High Risk',
             summary: 'Hold order (+10 Legitimacy, exiles plotting minister) at cost of -12 Citadel Integrity and -16 Literacy Stability.',
+          },
+        ],
+      };
+    }
+  }
+
+  // 4. Egypt-exclusive Deir el-Medina Tomb-Builders' Strike
+  if (
+    state.kingdomId === 'egypt' &&
+    state.turn >= 8 &&
+    (state.legitimacy <= 68 || state.globalCollapseIndex >= 32)
+  ) {
+    const [strikeHit, nextStrikePrng] = chance(state.prng, 0.24);
+    state.prng = nextStrikePrng;
+    if (strikeHit) {
+      return {
+        id: `crisis-strike-${state.turn}`,
+        kind: 'labor_strike',
+        title: 'Deir el-Medina Tomb-Builders’ Strike',
+        description:
+          '“We are hungry!” cry the royal necropolis artisans at the village gates. Months of late grain and silver rations have halted royal works and emboldened temple scribes to protest.',
+        targetNode: state.homeNode,
+        severity: 42,
+        stances: [
+          {
+            id: 'pay_grain_arrears',
+            label: 'Release Emergency Grain & Silver Arrears',
+            requirementText: '90 Grain & 60 Silver',
+            available: state.stockpile.grain >= 90 && state.stockpile.silver >= 60,
+            lockedReason: 'Requires 90 Grain and 60 Silver',
+            riskLabel: 'Low Risk',
+            summary: 'Settle wages cleanly (-90 Grain, -60 Silver, +16 Legitimacy, +10 Literacy Stability).',
+          },
+          {
+            id: 'marshal_medjay_guards',
+            label: 'Send Medjay Guards & Confiscate Tools',
+            available: true,
+            riskLabel: 'High Risk',
+            summary: 'Force them back to work (+12 Bronze salvaged, -16 Legitimacy, -10 Walls, -12 Agriculture Stability).',
           },
         ],
       };
@@ -848,9 +901,10 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.turnEventsLog.push('FAMINE: Granaries ran dry! Unrest surged and scribes fled the archive.');
   }
 
-  // Scribe Guild upkeep — rising regional chaos drains the archive even when funded
+  // Scribe Guild upkeep — rising regional chaos drains the archive, but full funding + House of Tablets sustains Tier 2+
+  const tabletsBonus = state.districts?.house_of_tablets?.status === 'fortified' ? 2 : 0;
   const chaosArchiveDrain =
-    state.globalCollapseIndex >= 68 ? -7 : state.globalCollapseIndex >= 42 ? -4 : 1;
+    (state.globalCollapseIndex >= 72 ? -3 : state.globalCollapseIndex >= 45 ? -1 : 2) + tabletsBonus;
   if (state.allocations.scribeFunding === 'full') {
     if (state.stockpile.silver >= 28 && state.stockpile.grain >= 18) {
       state.stockpile.silver -= 28;
@@ -951,9 +1005,9 @@ function advanceSeasonAndDominoes(state: GameState): void {
       const historicalBonus =
         state.omens.includes('historical_ugarit') && node.id === 'hattusa' ? 14 : 0;
       const strength = clamp(
-        32 + Math.round(state.globalCollapseIndex * 0.45) + historicalBonus,
-        32,
-        88,
+        42 + Math.round(state.globalCollapseIndex * 0.52) + historicalBonus,
+        42,
+        95,
       );
       state.seaPeoplesWaves.push({
         id: `wave-fall-${state.turn}-${node.id}`,
@@ -976,23 +1030,23 @@ function advanceSeasonAndDominoes(state: GameState): void {
   // Periodic Sea Peoples escalation even before neighbors fall
   const raidInterval =
     state.era === 'iron_rebirth'
-      ? 9
+      ? 6
       : state.mode === 'slice_6y'
-        ? 4
+        ? 3
         : state.mode === 'grand_24y'
-          ? 7
-          : 6;
+          ? 5
+          : 4;
   const hasUpcomingWave = state.seaPeoplesWaves.some((w) => w.targetNode === state.homeNode);
   if (!hasUpcomingWave && state.turn % raidInterval === 0 && state.turn < state.maxTurns - 1) {
     const [group, pG] = pick(state.prng, SEA_GROUPS);
     state.prng = pG;
     const strength =
       state.era === 'iron_rebirth'
-        ? clamp(42 + Math.round((state.turn - 48) * 0.4), 42, 64)
+        ? clamp(52 + Math.round((state.turn - 48) * 0.55), 52, 82)
         : clamp(
-            26 + Math.round(state.turn * (state.mode === 'slice_6y' ? 1.9 : state.mode === 'grand_24y' ? 0.65 : 1.0)),
-            28,
-            76,
+            34 + Math.round(state.turn * (state.mode === 'slice_6y' ? 2.4 : state.mode === 'grand_24y' ? 0.95 : 1.35)),
+            36,
+            92,
           );
     state.seaPeoplesWaves.push({
       id: `wave-sea-${state.turn}`,
@@ -1414,6 +1468,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       if (!decree) return prevState;
       if (!decree.repeatable && state.enactedDecreeIds.includes(decree.id)) return prevState;
       if (state.signedDecreesThisTurn.includes(decree.id)) return prevState;
+      if (decree.kingdomOnly && !decree.kingdomOnly.includes(state.kingdomId)) return prevState;
       if (
         decree.requiresPillar &&
         state.pillars[decree.requiresPillar.id].tier < decree.requiresPillar.minTier
@@ -1470,6 +1525,16 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       }
       if (decree.forceDowngradePillar) {
         executePillarDowngrade(state, decree.forceDowngradePillar, false, decree.title);
+      }
+
+      if (decree.id === 'egypt_nile_delta_ambush') {
+        state.kingdomState.nileAmbushCharges = Math.min(2, state.kingdomState.nileAmbushCharges + 1);
+      } else if (decree.id === 'hattusa_prune_vassals') {
+        state.kingdomState.vassalsPruned = true;
+      } else if (decree.id === 'ugarit_crossroads_brokerage') {
+        state.kingdomState.brokerageCount += 1;
+      } else if (decree.id === 'alashiya_copper_embargo') {
+        state.kingdomState.copperEmbargoesUsed += 1;
       }
 
       state.signedDecreesThisTurn.push(decree.id);
@@ -1541,12 +1606,12 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
             state.legitimacy = clamp(state.legitimacy + 9, 0, 100);
             crisis.outcomeText = `Victory! Your bronze counter-strike shattered the ${group.toUpperCase()} assault before they breached the quay (-11 Bronze, +9 Legitimacy).`;
           } else {
-            state.stockpile.bronze = Math.max(0, state.stockpile.bronze - 16);
-            state.citadelIntegrity = clamp(state.citadelIntegrity - 17, 0, 100);
-            crisis.outcomeText = `Bloody stalemate! Outnumbered warriors held the beachhead at steep cost (-16 Bronze, -17 Citadel Integrity).`;
+            state.stockpile.bronze = Math.max(0, state.stockpile.bronze - 18);
+            state.citadelIntegrity = clamp(state.citadelIntegrity - 24, 0, 100);
+            crisis.outcomeText = `Bloody stalemate! Outnumbered warriors held the beachhead at steep cost (-18 Bronze, -24 Citadel Integrity).`;
           }
         } else if (stance.id === 'harbor_chains') {
-          const dmg = forecast.homeDefensePower >= crisis.severity * 0.7 ? 12 : 21;
+          const dmg = forecast.homeDefensePower >= crisis.severity * 0.75 ? 16 : 26;
           state.citadelIntegrity = clamp(state.citadelIntegrity - dmg, 0, 100);
           applyPillarStabilityDelta(state, 'maritime', -18);
           crisis.outcomeText = `Harbor chains held the inner palace (-${dmg} Walls), though outer dockside warehouses burned (-18 Maritime Stability).`;
@@ -1582,7 +1647,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           }
         } else {
           const gap = Math.max(10, crisis.severity - forecast.homeDefensePower);
-          const dmg = clamp(Math.round(gap * 0.48), 10, 24);
+          const dmg = clamp(Math.round(gap * 0.62), 14, 32);
           state.citadelIntegrity = clamp(state.citadelIntegrity - dmg, 0, 100);
           state.stockpile.grain = Math.max(0, state.stockpile.grain - 40);
           applyPillarStabilityDelta(state, 'literacy', -12);
@@ -1590,9 +1655,9 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         }
       } else if (crisis.kind === 'earthquake') {
         if (stance.id === 'save_kiln_archive') {
-          state.citadelIntegrity = clamp(state.citadelIntegrity - 16, 0, 100);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 20, 0, 100);
           applyPillarStabilityDelta(state, 'literacy', 6);
-          crisis.outcomeText = 'Scribes braced the clay archive shelves through the aftershocks, while outer ramparts cracked (-16 Walls).';
+          crisis.outcomeText = 'Scribes braced the clay archive shelves through the aftershocks, while outer ramparts cracked (-20 Walls).';
         } else if (stance.id === 'shore_walls') {
           state.stockpile.timber = Math.max(0, state.stockpile.timber - 30);
           state.citadelIntegrity = clamp(state.citadelIntegrity - 4, 0, 100);
@@ -1600,9 +1665,9 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           crisis.outcomeText = 'Cedar buttresses saved the ramparts (-30 Timber, -4 Walls), though tablets shattered in the lower archive.';
         } else {
           state.stockpile.grain += 45;
-          state.citadelIntegrity = clamp(state.citadelIntegrity - 14, 0, 100);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 18, 0, 100);
           applyPillarStabilityDelta(state, 'literacy', -14);
-          crisis.outcomeText = 'Workers rescued +45 Grain from fallen jars before fires spread (-14 Walls, -14 Literacy).';
+          crisis.outcomeText = 'Workers rescued +45 Grain from fallen jars before fires spread (-18 Walls, -14 Literacy).';
         }
       } else if (crisis.kind === 'palace_conspiracy') {
         const plotter = Object.values(state.ministers).find((m) => m.status === 'plotting');
@@ -1629,6 +1694,31 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
             crisis.outcomeText = 'Chariots cleared the courtyard in blood (+10 Legitimacy, -12 Walls, -16 Literacy).';
           }
         }
+      } else if (crisis.kind === 'labor_strike') {
+        if (stance.id === 'pay_grain_arrears') {
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 90);
+          state.stockpile.silver = Math.max(0, state.stockpile.silver - 60);
+          state.legitimacy = clamp(state.legitimacy + 16, 0, 100);
+          applyPillarStabilityDelta(state, 'literacy', 10);
+          crisis.outcomeText =
+            'Grain and silver arrears reopened the royal necropolis (-90 Grain, -60 Silver, +16 Legitimacy, +10 Literacy).';
+        } else {
+          state.stockpile.bronze += 12;
+          state.legitimacy = clamp(state.legitimacy - 16, 0, 100);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 10, 0, 100);
+          applyPillarStabilityDelta(state, 'agriculture', -12);
+          crisis.outcomeText =
+            'Medjay guards broke the picket line and seized bronze chisels (+12 Bronze, -16 Legitimacy, -10 Walls, -12 Agriculture).';
+        }
+      }
+
+      if (
+        crisis.kind === 'sea_peoples_raid' &&
+        state.kingdomId === 'egypt' &&
+        state.kingdomState.nileAmbushCharges > 0
+      ) {
+        state.kingdomState.nileAmbushCharges -= 1;
+        crisis.outcomeText = `${crisis.outcomeText ?? ''} (Nile Mouth Ambush sprung!)`.trim();
       }
 
       if (crisis.outcomeText) {

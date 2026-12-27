@@ -8,6 +8,7 @@ import {
   formatDiegeticResource,
   RESOURCE_LABELS,
   ResourceGlyph,
+  SealMedallion,
 } from './Glyphs';
 
 const RESOURCES: ResourceId[] = ['grain', 'copper', 'tin', 'timber', 'silver', 'bronze'];
@@ -47,10 +48,13 @@ export function TopArchiveBar() {
       </svg>
 
       <div className="archive-brand">
-        <div>
-          <h1>{kingdom.name}</h1>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            {kingdom.ruler} • Seed <span className="tabular">{game.seedProfile.seed}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <SealMedallion seal={game.kingdomId} size={30} />
+          <div>
+            <h1>{kingdom.name}</h1>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+              {kingdom.ruler} • Seed <span className="tabular">{game.seedProfile.seed}</span>
+            </div>
           </div>
         </div>
         <div className="archive-date-chip">

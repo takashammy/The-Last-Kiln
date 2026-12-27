@@ -239,6 +239,73 @@ export function SealMedallion({ seal, size = 36 }: { seal: SealEmblem; size?: nu
     foundry: { bg: '#4E2D1B', fg: '#E7D1A0', label: 'FRG' },
   };
   const p = palette[seal];
+
+  const renderEmblem = () => {
+    switch (seal) {
+      case 'ugarit':
+        // Ba'al lightning spear & coastal anchor
+        return (
+          <g stroke={p.fg} fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 9v21M14 14h12" />
+            <path d="M13 24c1.5 4 4.5 6 7 6s5.5-2 7-6" />
+            <path d="M20 7l2.2 3.6h-4.4L20 7Z" fill={p.fg} stroke="none" />
+            <path d="M11 19l3-1.5-2 3.5" strokeWidth="1.2" />
+            <path d="M29 19l-3-1.5 2 3.5" strokeWidth="1.2" />
+          </g>
+        );
+      case 'hattusa':
+        // Hittite winged solar disc
+        return (
+          <g stroke={p.fg} fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="20" cy="18" r="4.2" fill={p.fg} fillOpacity="0.22" />
+            <path d="M6 16c4 0 7 1.2 9.5 2M34 16c-4 0-7 1.2-9.5 2" />
+            <path d="M7.5 19.5c3.5 0 6 .8 8.2 1.5M32.5 19.5c-3.5 0-6 .8-8.2 1.5" strokeWidth="1.2" />
+            <path d="M16.5 23l-3.5 7M23.5 23l3.5 7M20 22.5v8" strokeWidth="1.4" />
+            <circle cx="20" cy="18" r="1.4" fill={p.fg} stroke="none" />
+          </g>
+        );
+      case 'egypt':
+        // Winged solar cartouche / scarab crest
+        return (
+          <g stroke={p.fg} fill="none" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="15.5" y="12.5" width="9" height="14.5" rx="4.5" fill="#EAE2D1" fillOpacity="0.25" />
+            <circle cx="20" cy="10.2" r="2.6" fill={p.fg} stroke="none" />
+            <path d="M15.5 17.5C11.5 15 9 16 7 19.5c3 1 6 .8 8.5-.2" />
+            <path d="M24.5 17.5c4-2.5 6.5-1.5 8.5 2-3 1-6 .8-8.5-.2" />
+            <path d="M17.5 21.5h5M18 18h4M13.5 29.5h13" strokeWidth="1.4" />
+          </g>
+        );
+      case 'alashiya':
+        // Cypriot ox-hide copper ingot & sea trident
+        return (
+          <g stroke={p.fg} fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path
+              d="M11 16c2 1.5 16 1.5 18 0-1.2 3.2-1.2 7.2 0 10.5-2-1.5-16-1.5-18 0 1.2-3.3 1.2-7.3 0-10.5Z"
+              fill={p.fg}
+              fillOpacity="0.2"
+            />
+            <path d="M20 8.5v7.5M16.5 11.5c0 2 1.5 3.2 3.5 3.2s3.5-1.2 3.5-3.2" />
+            <circle cx="20" cy="21.2" r="1.4" fill={p.fg} stroke="none" />
+          </g>
+        );
+      default:
+        return (
+          <text
+            x="20"
+            y="23.5"
+            textAnchor="middle"
+            fill={p.fg}
+            fontSize="9.5"
+            fontWeight="700"
+            fontFamily="Cinzel, Georgia, serif"
+            letterSpacing="1"
+          >
+            {p.label}
+          </text>
+        );
+    }
+  };
+
   return (
     <svg
       width={size}
@@ -249,19 +316,8 @@ export function SealMedallion({ seal, size = 36 }: { seal: SealEmblem; size?: nu
       style={{ flexShrink: 0 }}
     >
       <circle cx="20" cy="20" r="18" fill={p.bg} stroke="#1B1714" strokeWidth="1.5" />
-      <circle cx="20" cy="20" r="14.5" fill="none" stroke={p.fg} strokeWidth="0.9" strokeDasharray="2 2" />
-      <text
-        x="20"
-        y="23.5"
-        textAnchor="middle"
-        fill={p.fg}
-        fontSize="9.5"
-        fontWeight="700"
-        fontFamily="Cinzel, Georgia, serif"
-        letterSpacing="1"
-      >
-        {p.label}
-      </text>
+      <circle cx="20" cy="20" r="14.8" fill="none" stroke={p.fg} strokeWidth="0.9" strokeDasharray="2 2" />
+      {renderEmblem()}
     </svg>
   );
 }

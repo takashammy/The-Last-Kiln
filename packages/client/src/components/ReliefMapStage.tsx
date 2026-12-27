@@ -319,6 +319,30 @@ export function ReliefMapStage() {
               Defense: <strong>{forecast.homeDefensePower}</strong>
             </span>
           </div>
+          {game.kingdomId === 'egypt' && (
+            <div
+              id="badge-nile-ambush-p2"
+              className="tabular"
+              style={{
+                fontSize: '0.74rem',
+                padding: '4px 8px',
+                borderRadius: '3px',
+                background:
+                  game.kingdomState.nileAmbushCharges > 0
+                    ? 'rgb(184 134 59 / 0.16)'
+                    : 'rgb(27 23 20 / 0.05)',
+                border: `1px solid ${
+                  game.kingdomState.nileAmbushCharges > 0 ? 'var(--bronze-500)' : 'var(--border-hairline)'
+                }`,
+              }}
+            >
+              Nile Mouth Ambush:{' '}
+              <strong>
+                {game.kingdomState.nileAmbushCharges}/2{' '}
+                {game.kingdomState.nileAmbushCharges > 0 ? 'Armed (+22 Def)' : 'Unarmed'}
+              </strong>
+            </div>
+          )}
 
           <div>
             <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBlockEnd: '4px' }}>
