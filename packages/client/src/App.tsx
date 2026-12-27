@@ -57,7 +57,7 @@ export function App() {
                 ? 'kiln_desk'
                 : (`desk_${game.kingdomId}` as SceneBackdropKey)
             : game.phase === 'relief_map'
-              ? 'kiln_desk'
+              ? 'relief_map'
               : game.phase === 'palace_decrees'
                 ? game.globalCollapseIndex > 70
                   ? 'siege_twilight'

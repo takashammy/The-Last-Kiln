@@ -44,7 +44,7 @@ export interface BackdropPair {
 const BACKDROP_CHAINS: Record<SceneBackdropKey, readonly string[]> = {
   title: ['bg_01_title'],
   kiln_desk: ['bg_02_kiln_desk', 'bg_01_title'],
-  relief_map: ['bg_02_kiln_desk', 'bg_04_decrees_court', 'bg_01_title'],
+  relief_map: ['bg_03_relief_map', 'bg_02_kiln_desk', 'bg_01_title'],
   decrees_court: ['bg_04_decrees_court', 'bg_02_kiln_desk'],
   reckoning_kiln: ['bg_05_reckoning_kiln', 'bg_04_decrees_court', 'bg_02_kiln_desk'],
   literacy_decay_t1: ['bg_06_literacy_decay_t1', 'bg_02_kiln_desk'],

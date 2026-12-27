@@ -6,6 +6,7 @@ import {
   type ResourceId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { getUiSprite } from '../assets/assetManifest';
 import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
 
 const HOLD_DURATION_MS = 460;
@@ -29,6 +30,7 @@ function CylinderSealButton({
   const rafRef = useRef<number | null>(null);
   const startRef = useRef<number>(0);
   const sealedRef = useRef(false);
+  const rollerSprite = getUiSprite('roller_lapis');
 
   const cancelHold = () => {
     if (rafRef.current !== null) {
@@ -92,7 +94,20 @@ function CylinderSealButton({
           aria-hidden="true"
         />
       )}
-      <span className="seal-roll-label">
+      <span className="seal-roll-label" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+        {!signed && rollerSprite && (
+          <img
+            src={rollerSprite}
+            alt=""
+            aria-hidden="true"
+            style={{
+              inlineSize: '28px',
+              blockSize: '18px',
+              objectFit: 'contain',
+              transform: progress > 0 ? `translateX(${progress * 10}px) rotate(${progress * 360}deg)` : undefined,
+            }}
+          />
+        )}
         {progress > 0 ? 'Rolling Cylinder Seal Into Clay...' : label}
       </span>
     </button>

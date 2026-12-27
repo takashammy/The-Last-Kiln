@@ -1,6 +1,6 @@
 import { computeTurnForecast } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
-import { getPivotSprite, getUnitSprite } from '../assets/assetManifest';
+import { getPivotSprite, getUiSprite, getUnitSprite } from '../assets/assetManifest';
 
 export function RightTray() {
   const game = useGameStore((s) => s.game);
@@ -116,9 +116,22 @@ export function RightTray() {
       {/* The Royal Kiln Firebox */}
       <div className="kiln-box">
         <div className="stepper-row">
-          <h2 className="panel-title" style={{ color: '#E7D1A0' }}>
-            The Royal Kiln
-          </h2>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            {(() => {
+              const lever = getUiSprite(canFireFromTray ? 'kiln_lever_primed' : 'kiln_lever_idle');
+              return lever ? (
+                <img
+                  src={lever}
+                  alt=""
+                  aria-hidden="true"
+                  style={{ inlineSize: '28px', blockSize: '28px', objectFit: 'contain' }}
+                />
+              ) : null;
+            })()}
+            <h2 className="panel-title" style={{ color: '#E7D1A0' }}>
+              The Royal Kiln
+            </h2>
+          </div>
           <span className="tabular" style={{ fontSize: '0.74rem', color: '#E89238' }}>
             {game.firedTablets.length} Fired
           </span>

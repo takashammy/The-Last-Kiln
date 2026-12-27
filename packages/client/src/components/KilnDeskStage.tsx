@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { getEventSprite } from '../assets/assetManifest';
+import { getEventSprite, getUiSprite } from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
@@ -148,6 +148,8 @@ export function KilnDeskStage() {
                   {active.choices.map((choice) => {
                     const chosen = active.answeredChoiceId === choice.id;
                     const locked = Boolean(active.answeredChoiceId);
+                    const waxKey = `wax_${choice.tone}_${chosen ? 'pressed' : 'rest'}`;
+                    const waxSprite = getUiSprite(waxKey) ?? getUiSprite(`wax_note_${chosen ? 'pressed' : 'rest'}`);
                     return (
                       <button
                         key={choice.id}
@@ -165,11 +167,23 @@ export function KilnDeskStage() {
                           })
                         }
                       >
-                        <span className="reply-seal-label">
-                          {chosen ? '✓ SEALED: ' : ''}
-                          {choice.label}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                          {waxSprite && (
+                            <img
+                              src={waxSprite}
+                              alt=""
+                              aria-hidden="true"
+                              style={{ inlineSize: '30px', blockSize: '30px', objectFit: 'contain', flexShrink: 0 }}
+                            />
+                          )}
+                          <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <span className="reply-seal-label">
+                              {chosen ? '✓ SEALED: ' : ''}
+                              {choice.label}
+                            </span>
+                            <span className="reply-seal-stakes">{choice.stakesSummary}</span>
+                          </span>
                         </span>
-                        <span className="reply-seal-stakes">{choice.stakesSummary}</span>
                       </button>
                     );
                   })}

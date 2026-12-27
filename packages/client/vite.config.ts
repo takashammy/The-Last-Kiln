@@ -13,7 +13,14 @@ export default defineConfig({
             req.url.startsWith('/src/assets/') &&
             (req.url.includes('.png') || req.url.includes('.webp') || req.url.includes('.jpg'))
           ) {
-            res.setHeader('Cache-Control', 'public, max-age=3600');
+            const origSetHeader = res.setHeader.bind(res);
+            res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+              if (name.toLowerCase() === 'cache-control') {
+                return origSetHeader(name, 'public, max-age=31536000, immutable');
+              }
+              return origSetHeader(name, value);
+            }) as typeof res.setHeader;
+            origSetHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
           next();
         });

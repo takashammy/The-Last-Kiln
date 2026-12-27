@@ -4,6 +4,7 @@ import {
   type ResourceId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { getUiSprite } from '../assets/assetManifest';
 import {
   formatDiegeticResource,
   RESOURCE_LABELS,
@@ -164,40 +165,57 @@ export function TopArchiveBar() {
           <button
             type="button"
             id="btn-archivist-clarity"
-            className="btn-subtle"
+            className="btn-subtle btn-with-medallion"
             aria-pressed={archivistClarity}
             onClick={toggleArchivistClarity}
             title="Accessibility toggle: shows faint exact marginal numbers even when Literacy degrades"
           >
+            {getUiSprite('util_clarity') && (
+              <img src={getUiSprite('util_clarity')!} alt="" aria-hidden="true" className="util-medallion-icon" />
+            )}
             Clarity
           </button>
           <button
             type="button"
             id="btn-ambience-toggle"
-            className="btn-subtle"
+            className="btn-subtle btn-with-medallion"
             aria-pressed={ambienceOn}
             onClick={toggleAmbience}
             title="Toggle adaptive Hurrian lyre and crackling kiln hearth soundscape"
           >
+            {getUiSprite('util_lyre') && (
+              <img src={getUiSprite('util_lyre')!} alt="" aria-hidden="true" className="util-medallion-icon" />
+            )}
             {ambienceOn ? 'Lyre On' : 'Lyre'}
           </button>
           <button
             type="button"
             id="btn-audio-mute"
-            className="btn-subtle"
+            className="btn-subtle btn-with-medallion"
             aria-pressed={muted}
             onClick={toggleMute}
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
           >
+            {getUiSprite(muted ? 'util_mute' : 'util_sound') && (
+              <img
+                src={getUiSprite(muted ? 'util_mute' : 'util_sound')!}
+                alt=""
+                aria-hidden="true"
+                className="util-medallion-icon"
+              />
+            )}
             {muted ? 'Muted' : 'Sound'}
           </button>
           <button
             type="button"
             id="btn-menu-title"
-            className="btn-subtle"
+            className="btn-subtle btn-with-medallion"
             onClick={returnToTitle}
             title="Return to Title Screen & Kingdom Selection"
           >
+            {getUiSprite('util_menu') && (
+              <img src={getUiSprite('util_menu')!} alt="" aria-hidden="true" className="util-medallion-icon" />
+            )}
             Menu
           </button>
         </div>

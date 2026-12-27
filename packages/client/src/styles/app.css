@@ -1290,4 +1290,25 @@
     gap: 8px;
     flex-wrap: wrap;
   }
+
+  .relief-map-frame[data-full-table='true'] {
+    background: transparent;
+    border-color: color-mix(in srgb, var(--bronze-500) 72%, transparent);
+    box-shadow:
+      0 14px 36px rgb(18 12 8 / 0.34),
+      inset 0 1px 0 rgb(255 248 232 / 0.45);
+  }
+
+  .btn-with-medallion {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .util-medallion-icon {
+    inline-size: 16px;
+    block-size: 16px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
 }
