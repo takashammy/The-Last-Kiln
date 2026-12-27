@@ -1,0 +1,9 @@
+{
+  "name": "The Last Kiln — The Bronze Age Collapse",
+  "short_name": "The Last Kiln",
+  "description": "A reverse-tech-tree grand survival strategy and epistolary crisis simulator set c. 1192–1180 BCE.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EAE2D1",
+  "theme_color": "#B54A28"
+}

@@ -1,0 +1,223 @@
+import { create } from 'zustand';
+import {
+  applyAction,
+  createInitialState,
+  type CampaignMode,
+  type GameAction,
+  type GameState,
+  type KingdomId,
+  type NodeId,
+  type OmenId,
+  type PillarId,
+  type ResourceId,
+  type TradeRouteId,
+} from '@last-kiln/sim';
+import { soundEngine } from '../audio/soundscape';
+
+const SAVE_KEY = 'the-last-kiln-save-v1';
+
+function loadSavedState(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as GameState;
+    if (parsed && parsed.version === 1 && parsed.stockpile && parsed.pillars) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function persistState(state: GameState): void {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors in restricted sandboxes
+  }
+}
+
+export interface ClientStore {
+  screen: 'title' | 'playing';
+  game: GameState;
+  hasSavedGame: boolean;
+
+  selectedDispatchId: string | null;
+  selectedRouteId: TradeRouteId | null;
+  highlightedNodes: NodeId[];
+  highlightedResources: ResourceId[];
+  dismantleModalPillar: PillarId | null;
+
+  archivistClarity: boolean;
+  muted: boolean;
+  kilnFlashing: boolean;
+  liveAnnouncement: string;
+
+  startNewCampaign: (config: {
+    kingdomId: KingdomId;
+    mode: CampaignMode;
+    seed: string;
+    omens: OmenId[];
+  }) => void;
+  resumeSavedCampaign: () => void;
+  returnToTitle: () => void;
+  dispatch: (action: GameAction) => void;
+
+  setSelectedDispatch: (id: string | null) => void;
+  setSelectedRoute: (id: TradeRouteId | null) => void;
+  setHighlights: (nodes: NodeId[], resources: ResourceId[]) => void;
+  openDismantleModal: (pillar: PillarId | null) => void;
+  toggleArchivistClarity: () => void;
+  toggleMute: () => void;
+}
+
+const saved = typeof window !== 'undefined' ? loadSavedState() : null;
+const defaultGame = saved ?? createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y' });
+
+export const useGameStore = create<ClientStore>((set, get) => ({
+  screen: 'title',
+  game: defaultGame,
+  hasSavedGame: saved !== null,
+
+  selectedDispatchId: defaultGame.activeDispatches[0]?.id ?? null,
+  selectedRouteId: null,
+  highlightedNodes: [],
+  highlightedResources: [],
+  dismantleModalPillar: null,
+
+  archivistClarity: false,
+  muted: false,
+  kilnFlashing: false,
+  liveAnnouncement: '',
+
+  startNewCampaign: ({ kingdomId, mode, seed, omens }) => {
+    const next = createInitialState({ kingdomId, mode, seed, omens });
+    persistState(next);
+    soundEngine.playKilnFire();
+    set({
+      screen: 'playing',
+      game: next,
+      hasSavedGame: true,
+      selectedDispatchId: next.activeDispatches[0]?.id ?? null,
+      selectedRouteId: null,
+      dismantleModalPillar: null,
+      liveAnnouncement: `Campaign begun: ${kingdomId.toUpperCase()}, Year 1 Spring, Seed ${next.seedProfile.seed}.`,
+    });
+  },
+
+  resumeSavedCampaign: () => {
+    const loaded = loadSavedState();
+    const g = loaded ?? get().game;
+    soundEngine.playStylusTap();
+    set({
+      screen: 'playing',
+      game: g,
+      selectedDispatchId: g.activeDispatches[0]?.id ?? null,
+      liveAnnouncement: `Resumed campaign at Turn ${g.turn}, ${g.yearBce} BCE.`,
+    });
+  },
+
+  returnToTitle: () => {
+    set({ screen: 'title', dismantleModalPillar: null });
+  },
+
+  dispatch: (action) => {
+    const prev = get().game;
+    const next = applyAction(prev, action);
+    if (next === prev) return;
+
+    persistState(next);
+
+    // Sound effects & visceral kiln flash tied to interaction semantics
+    let announcement = '';
+    switch (action.type) {
+      case 'ANSWER_DISPATCH':
+        soundEngine.playStylusTap();
+        announcement = 'Reply seal impressed into clay tablet.';
+        break;
+      case 'SET_BRONZE_BATCHES':
+      case 'SET_ROUTE_ORDER':
+      case 'SET_ROUTE_ESCORT':
+      case 'TOGGLE_IRON_BLOOMERY':
+        soundEngine.playBronzePing();
+        break;
+      case 'ENACT_DECREE':
+        soundEngine.playCylinderSeal();
+        announcement = 'Royal Cylinder Seal rolled across decree.';
+        break;
+      case 'DISMANTLE_PILLAR':
+        soundEngine.playPillarCrack();
+        announcement = `${action.pillarId} pillar fractured to Tier ${next.pillars[action.pillarId].tier}.`;
+        break;
+      case 'RESOLVE_CRISIS_STANCE':
+        soundEngine.playCylinderSeal();
+        announcement = next.activeCrisis?.outcomeText ?? 'Crisis resolved.';
+        break;
+      case 'FIRE_KILN':
+        soundEngine.playKilnFire();
+        announcement =
+          next.phase === 'epilogue'
+            ? `Campaign concluded: ${next.epilogue?.title ?? 'Epilogue'}.`
+            : `Royal Kiln fired. Entering Year ${next.yearIndex} (${next.yearBce} BCE), ${next.season}.`;
+        set({ kilnFlashing: true });
+        setTimeout(() => set({ kilnFlashing: false }), 650);
+        break;
+      default:
+        soundEngine.playStylusTap();
+        break;
+    }
+
+    // Auto-select next unanswered dispatch on Kiln Desk
+    let nextDispatchId = get().selectedDispatchId;
+    if (next.phase === 'kiln_desk') {
+      const unanswered = next.activeDispatches.find((d) => !d.answeredChoiceId);
+      if (action.type === 'FIRE_KILN') {
+        nextDispatchId = next.activeDispatches[0]?.id ?? null;
+      } else if (action.type === 'ANSWER_DISPATCH' && unanswered) {
+        nextDispatchId = unanswered.id;
+      }
+    }
+
+    set({
+      game: next,
+      hasSavedGame: true,
+      selectedDispatchId: nextDispatchId,
+      dismantleModalPillar: null,
+      liveAnnouncement: announcement || get().liveAnnouncement,
+    });
+  },
+
+  setSelectedDispatch: (id) => {
+    soundEngine.playStylusTap();
+    set({ selectedDispatchId: id });
+  },
+
+  setSelectedRoute: (id) => {
+    soundEngine.playBronzePing();
+    set({ selectedRouteId: id });
+  },
+
+  setHighlights: (nodes, resources) => {
+    set({ highlightedNodes: nodes, highlightedResources: resources });
+  },
+
+  openDismantleModal: (pillar) => {
+    set({ dismantleModalPillar: pillar });
+  },
+
+  toggleArchivistClarity: () => {
+    set((s) => ({
+      archivistClarity: !s.archivistClarity,
+      liveAnnouncement: !s.archivistClarity
+        ? 'Archivist Clarity enabled: marginal figures visible.'
+        : 'Archivist Clarity disabled: full diegetic literacy decay active.',
+    }));
+  },
+
+  toggleMute: () => {
+    const nextMuted = !get().muted;
+    soundEngine.setMuted(nextMuted);
+    set({ muted: nextMuted });
+  },
+}));

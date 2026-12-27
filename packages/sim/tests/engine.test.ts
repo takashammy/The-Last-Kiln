@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyAction,
+  computeTurnForecast,
+  createInitialState,
+  DISPATCH_TEMPLATES,
+  getSuggestedRouteOrders,
+  KINGDOMS,
+  type GameAction,
+  type GameState,
+} from '../src/index.js';
+
+function playAutoTurn(state: GameState, preferIron = true): GameState {
+  let s = state;
+
+  // Phase 1: Answer all mandatory dispatches
+  if (s.phase === 'kiln_desk') {
+    for (const d of s.activeDispatches) {
+      if (!d.answeredChoiceId) {
+        const choice = d.choices[0]!;
+        s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: choice.id });
+      }
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+  }
+
+  // Phase 2: Relief map triage
+  if (s.phase === 'relief_map') {
+    if (preferIron && s.ironPips < 12 && s.stockpile.timber >= 55 && s.stockpile.silver >= 45) {
+      s = applyAction(s, { type: 'TOGGLE_IRON_BLOOMERY', enabled: true });
+    }
+    if (s.stockpile.copper >= 9 && s.stockpile.tin >= 1 && s.stockpile.timber >= 15) {
+      s = applyAction(s, { type: 'SET_BRONZE_BATCHES', batches: 1 });
+    }
+    if (s.citadelIntegrity < 75 && s.stockpile.timber >= 30) {
+      s = applyAction(s, { type: 'TOGGLE_WALL_REPAIR', enabled: true });
+    }
+    // Import copper or tin if low
+    for (const route of Object.values(s.routes)) {
+      const orders = getSuggestedRouteOrders(s, route);
+      const importOrder = orders.find((o) => o.mode === 'import');
+      if (importOrder && s.stockpile[importOrder.sendResource] >= importOrder.sendAmount + 30) {
+        s = applyAction(s, { type: 'SET_ROUTE_ORDER', routeId: route.id, order: importOrder });
+        break;
+      }
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+  }
+
+  // Phase 3: Resolve any forced pillar collapses & advance
+  if (s.phase === 'palace_decrees') {
+    for (const pid of [...s.pendingPillarDowngrades]) {
+      s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: pid, voluntary: false });
+    }
+    if (s.stockpile.grain < 80 && !s.signedDecreesThisTurn.includes('temple_grain_tithe')) {
+      s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'temple_grain_tithe' });
+    }
+    for (const pid of [...s.pendingPillarDowngrades]) {
+      s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: pid, voluntary: false });
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+  }
+
+  // Phase 4: Resolve crisis stance & fire kiln
+  if (s.phase === 'seasons_reckoning') {
+    if (s.activeCrisis && !s.activeCrisis.resolvedStanceId) {
+      const firstAvailable = s.activeCrisis.stances.find((st) => st.available)!;
+      s = applyAction(s, { type: 'RESOLVE_CRISIS_STANCE', stanceId: firstAvailable.id });
+    }
+    s = applyAction(s, { type: 'FIRE_KILN' });
+  }
+
+  return s;
+}
+
+describe('@last-kiln/sim deterministic headless engine', () => {
+  it('validates all 4 kingdoms and dispatch decks adhere to concise word budgets', () => {
+    expect(Object.keys(KINGDOMS)).toEqual(['ugarit', 'hattusa', 'egypt', 'alashiya']);
+    for (const d of DISPATCH_TEMPLATES) {
+      const words = d.body.trim().split(/\s+/).length;
+      expect(words).toBeGreaterThanOrEqual(35);
+      expect(words).toBeLessThanOrEqual(95);
+    }
+  });
+
+  it('produces 100% identical state on deterministic seed + replay log', () => {
+    const seed = 'KILN-1186-XY9';
+    let a = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed });
+    let b = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed });
+
+    const actions: GameAction[] = [
+      {
+        type: 'ANSWER_DISPATCH',
+        dispatchId: a.activeDispatches[0]!.id,
+        choiceId: a.activeDispatches[0]!.choices[0]!.id,
+      },
+      {
+        type: 'ANSWER_DISPATCH',
+        dispatchId: a.activeDispatches[1]!.id,
+        choiceId: a.activeDispatches[1]!.choices[0]!.id,
+      },
+      { type: 'ADVANCE_TO_RELIEF_MAP' },
+      { type: 'SET_BRONZE_BATCHES', batches: 2 },
+      { type: 'TOGGLE_IRON_BLOOMERY', enabled: true },
+      { type: 'ADVANCE_TO_DECREES' },
+      { type: 'ADVANCE_TO_RECKONING' },
+    ];
+
+    for (const act of actions) {
+      a = applyAction(a, act);
+      b = applyAction(b, act);
+    }
+
+    expect(a).toEqual(b);
+    expect(a.phase).toBe('seasons_reckoning');
+  });
+
+  it('computes 9:1 Copper-Tin alloy smelting and Bloomery Iron progress accurately', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-1192-AB1' });
+    for (const d of s.activeDispatches) {
+      s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+    s = applyAction(s, { type: 'SET_BRONZE_BATCHES', batches: 2 });
+    s = applyAction(s, { type: 'TOGGLE_IRON_BLOOMERY', enabled: true });
+
+    const forecast = computeTurnForecast(s);
+    expect(forecast.resourceDelta.copper).toBe(-18);
+    expect(forecast.resourceDelta.tin).toBe(-2);
+    expect(forecast.ironPipsNext).toBe(s.ironPips + 2);
+  });
+
+  it('handles voluntary Pillar dismantling, UI literacy decay damage flag, and Maritime T1 route snap', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-1190-CD2' });
+    for (const d of s.activeDispatches) {
+      s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+
+    // Dismantle Literacy 4 -> 3 -> 2
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'literacy', voluntary: true });
+    expect(s.pillars.literacy.tier).toBe(3);
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'literacy', voluntary: true });
+    expect(s.pillars.literacy.tier).toBe(2);
+
+    // Firing tablet at Tier 2 marks archaeological damage
+    s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'melt_temple_bronze' });
+    const lastTablet = s.firedTablets[s.firedTablets.length - 1]!;
+    expect(lastTablet.damaged).toBe(true);
+    expect(lastTablet.literacyTierAtFiring).toBe(2);
+
+    // Dismantle Maritime 4 -> 3 -> 2 -> 1 snaps Ugarit sea routes
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'maritime', voluntary: true });
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'maritime', voluntary: true });
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'maritime', voluntary: true });
+    expect(s.pillars.maritime.tier).toBe(1);
+    expect(s.routes.ugarit_alashiya.status).toBe('snapped');
+    expect(s.routes.ugarit_egypt.status).toBe('snapped');
+  });
+
+  it('supports completing the Exodus Fleet strategic evacuation ending', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-1188-EF3' });
+    s.exodusArks = 4;
+    s = applyAction(s, { type: 'LAUNCH_EXODUS_EVACUATION' });
+    expect(s.phase).toBe('epilogue');
+    expect(s.epilogue?.endingId).toBe('exodus_fleet');
+    expect(s.epilogue?.scores.refugeesSaved).toBeGreaterThan(600);
+  });
+
+  it('completes a full 24-turn Ugarit campaign without soft-locks and generates an Epilogue', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-1185-GH4' });
+    let guard = 0;
+    while (s.phase !== 'epilogue' && guard < 40) {
+      s = playAutoTurn(s, true);
+      guard += 1;
+    }
+    expect(s.phase).toBe('epilogue');
+    expect(s.epilogue).not.toBeNull();
+    expect(s.firedTablets.length).toBeGreaterThan(5);
+    expect(s.epilogue!.tablets.length).toBeGreaterThan(0);
+  });
+});

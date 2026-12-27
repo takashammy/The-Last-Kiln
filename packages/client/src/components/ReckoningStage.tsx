@@ -1,0 +1,104 @@
+import { useGameStore } from '../store/gameStore';
+import { ReliefMapCanvas } from './ReliefMapCanvas';
+
+export function ReckoningStage() {
+  const game = useGameStore((s) => s.game);
+  const dispatch = useGameStore((s) => s.dispatch);
+
+  const crisis = game.activeCrisis;
+  const readyToFireKiln = !crisis || Boolean(crisis.resolvedStanceId);
+
+  return (
+    <section
+      aria-label="Phase 4: Season's Reckoning & Firing the Royal Kiln"
+      style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+    >
+      {crisis ? (
+        <article className="crisis-banner">
+          <div>
+            <div className="decree-kicker" style={{ color: 'var(--crimson-600)' }}>
+              SEASONAL CRISIS — {crisis.kind.replace(/_/g, ' ').toUpperCase()}
+            </div>
+            <h2 className="display-font" style={{ fontSize: '1.35rem', marginBlock: '4px' }}>
+              {crisis.title}
+            </h2>
+            <p style={{ fontSize: '0.96rem', lineHeight: 1.55 }}>{crisis.description}</p>
+          </div>
+
+          {crisis.resolvedStanceId ? (
+            <div
+              style={{
+                padding: '14px 16px',
+                background: 'var(--surface-panel)',
+                border: '1.5px solid var(--bronze-500)',
+                borderRadius: '3px',
+              }}
+            >
+              <strong className="display-font" style={{ fontSize: '0.86rem' }}>
+                RECKONING OUTCOME:
+              </strong>
+              <p style={{ marginBlockStart: '4px', fontSize: '0.95rem' }}>{crisis.outcomeText}</p>
+            </div>
+          ) : (
+            <div className="stance-grid" role="group" aria-label="Tactical Crisis Stances">
+              {crisis.stances.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  id={`btn-stance-${st.id}`}
+                  className="stance-btn"
+                  disabled={!st.available}
+                  onClick={() => dispatch({ type: 'RESOLVE_CRISIS_STANCE', stanceId: st.id })}
+                >
+                  <span className="risk-tag">{st.riskLabel}</span>
+                  <strong className="display-font" style={{ fontSize: '0.88rem' }}>
+                    {st.label}
+                  </strong>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    {st.summary}
+                  </span>
+                  {st.requirementText && (
+                    <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      {st.available ? `Req: ${st.requirementText}` : `Locked: ${st.lockedReason}`}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </article>
+      ) : (
+        <div className="panel-surface" style={{ padding: '18px 20px' }}>
+          <div className="decree-kicker">QUIET HORIZON — WATCHTOWERS REPORT NO DIRECT LANDING</div>
+          <h2 className="display-font" style={{ fontSize: '1.15rem', marginBlock: '4px' }}>
+            The Kiln Awaits This Season’s Tablets
+          </h2>
+          <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+            No storm or armada reached your inner gate this season. Fire the Royal Kiln to resolve maritime shipments,
+            check regional kingdom stability across the Mediterranean, and step into the next season.
+          </p>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(240px, 0.85fr)', gap: '12px', alignItems: 'start' }}>
+        <ReliefMapCanvas interactive={false} />
+
+        <div className="panel-surface" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h3 className="panel-title">Recent Chronicle</h3>
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            {game.turnEventsLog.slice(-6).reverse().map((line, i) => (
+              <li key={i} style={{ paddingBlockEnd: '5px', borderBlockEnd: '1px solid var(--border-hairline)' }}>
+                {line}
+              </li>
+            ))}
+          </ul>
+          {readyToFireKiln && (
+            <p style={{ fontSize: '0.78rem', color: 'var(--clay-baked)', fontStyle: 'italic' }}>
+              Ready to bake this season’s archive in the Royal Kiln →
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

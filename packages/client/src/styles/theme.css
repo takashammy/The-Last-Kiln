@@ -1,0 +1,283 @@
+@layer reset, tokens, base, decay, components, utilities;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-block-size: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  ul,
+  ol,
+  figure {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer tokens {
+  :root {
+    /* Core Museum Material Palette */
+    --limestone-100: #f3ede0;
+    --limestone-200: #eae2d1;
+    --limestone-300: #ddd2bc;
+    --limestone-400: #cbbca0;
+    --limestone-500: #b29f7e;
+
+    --clay-wet: #c87b52;
+    --clay-baked: #b54a28;
+    --clay-ember: #d9683a;
+    --clay-char: #3d241b;
+
+    --ink-900: #1b1714;
+    --ink-700: #352d26;
+    --ink-500: #5c5145;
+    --ink-400: #7a6d5e;
+
+    --bronze-500: #a6772e;
+    --bronze-400: #c79948;
+    --bronze-200: #e7d1a0;
+
+    --verdigris-600: #1e4942;
+    --verdigris-500: #2f6a60;
+    --verdigris-300: #6ca195;
+
+    --crimson-600: #7a1c18;
+    --crimson-500: #992722;
+    --crimson-100: #f3dbd8;
+
+    --lapis-600: #1f3959;
+    --lapis-500: #2e527d;
+
+    /* Semantic Surface & Border Tokens (Cascade cleanly across Literacy Tiers) */
+    --surface-desk: var(--limestone-200);
+    --surface-panel: var(--limestone-100);
+    --surface-recessed: var(--limestone-300);
+    --surface-tablet: #e6d5b8;
+    --surface-tablet-edge: #bfa27a;
+
+    --text-primary: var(--ink-900);
+    --text-secondary: var(--ink-700);
+    --text-muted: var(--ink-500);
+
+    --border-hairline: color-mix(in srgb, var(--bronze-500) 42%, transparent);
+    --border-strong: color-mix(in srgb, var(--ink-700) 48%, transparent);
+    --focus-ring: var(--lapis-600);
+
+    /* Typography */
+    --font-display: 'Cinzel', 'Palatino Linotype', Georgia, serif;
+    --font-prose: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Radii & Shadows */
+    --radius-sharp: 3px;
+    --radius-tablet: 6px;
+    --shadow-tablet: 0 10px 26px rgb(27 23 20 / 0.16), 0 2px 6px rgb(27 23 20 / 0.12);
+    --shadow-raised: 0 3px 10px rgb(27 23 20 / 0.1);
+
+    /* Decay-sensitive custom properties */
+    --decay-vignette-opacity: 0;
+    --decay-crack-opacity: 0;
+    --decay-smudge-opacity: 0;
+    --decay-border-style: solid;
+    --decay-letter-jitter: 0deg;
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--surface-desk);
+    background-image:
+      radial-gradient(circle at 18% 12%, rgb(255 250 238 / 0.65), transparent 45%),
+      radial-gradient(circle at 86% 88%, rgb(181 74 40 / 0.08), transparent 40%),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 28px,
+        rgb(166 119 46 / 0.03) 28px,
+        rgb(166 119 46 / 0.03) 29px
+      );
+    color: var(--text-primary);
+    font-family: var(--font-prose);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :where(button, a, input, select, [tabindex]):focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  :where(button) {
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-panel);
+    border-radius: var(--radius-sharp);
+    min-block-size: 34px;
+    padding-inline: 12px;
+    padding-block: 6px;
+    transition:
+      background-color 140ms ease-out,
+      border-color 140ms ease-out,
+      box-shadow 140ms ease-out,
+      transform 120ms ease-out;
+  }
+
+  button:hover:not(:disabled) {
+    box-shadow: 0 2px 8px rgb(27 23 20 / 0.16);
+    border-color: var(--bronze-500);
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  button:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  /* Native Modal Dialog Guidelines (Modern Web Guidance) */
+  dialog:modal {
+    overscroll-behavior: contain;
+    border: 2px solid var(--bronze-500);
+    border-radius: var(--radius-tablet);
+    background: var(--surface-panel);
+    color: var(--text-primary);
+    padding: 0;
+    max-inline-size: min(760px, 94vw);
+    max-block-size: 90dvh;
+    box-shadow: 0 24px 64px rgb(20 15 12 / 0.45);
+  }
+
+  dialog::backdrop {
+    background: rgb(22 16 12 / 0.68);
+    backdrop-filter: blur(3px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* ============================================================================
+   DIEGETIC UI DECAY PIPELINE: data-literacy-tier="4 | 3 | 2 | 1"
+   The interface physically erodes as your Scribal Guild collapses.
+   ============================================================================ */
+@layer decay {
+  [data-literacy-tier='3'] {
+    --surface-desk: #e3d8c3;
+    --surface-panel: #ece3d2;
+    --surface-recessed: #d3c4aa;
+    --border-hairline: color-mix(in srgb, var(--ink-500) 40%, transparent);
+    --decay-smudge-opacity: 0.28;
+    --decay-vignette-opacity: 0.12;
+  }
+
+  [data-literacy-tier='2'] {
+    --surface-desk: #d8c7ab;
+    --surface-panel: #e2d3ba;
+    --surface-recessed: #c4b090;
+    --surface-tablet: #d8be98;
+    --border-hairline: color-mix(in srgb, var(--clay-baked) 45%, transparent);
+    --decay-border-style: dashed;
+    --decay-smudge-opacity: 0.48;
+    --decay-crack-opacity: 0.62;
+    --decay-vignette-opacity: 0.34;
+    --decay-letter-jitter: -0.35deg;
+  }
+
+  [data-literacy-tier='1'] {
+    --surface-desk: #cbb492;
+    --surface-panel: #d5c1a1;
+    --surface-recessed: #b79c78;
+    --surface-tablet: #cca980;
+    --text-primary: #1a120d;
+    --text-secondary: #332219;
+    --border-hairline: color-mix(in srgb, var(--clay-char) 55%, transparent);
+    --decay-border-style: dashed;
+    --decay-smudge-opacity: 0.68;
+    --decay-crack-opacity: 0.92;
+    --decay-vignette-opacity: 0.68;
+    --decay-letter-jitter: -0.65deg;
+  }
+
+  .decay-vignette {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    opacity: var(--decay-vignette-opacity);
+    background:
+      radial-gradient(ellipse at center, transparent 48%, rgb(46 21 12 / 0.58) 100%),
+      radial-gradient(circle at 92% 94%, rgb(217 104 58 / 0.36), transparent 34%);
+    transition: opacity 700ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-literacy-tier='1'] .decay-vignette {
+      animation: kiln-ember-breathe 3.6s ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes kiln-ember-breathe {
+    from {
+      opacity: 0.62;
+    }
+    to {
+      opacity: 0.82;
+    }
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .display-font {
+    font-family: var(--font-display);
+    letter-spacing: 0.04em;
+  }
+}

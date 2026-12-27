@@ -1,0 +1,417 @@
+import type { PrngState } from './prng.js';
+
+export type KingdomId = 'ugarit' | 'hattusa' | 'egypt' | 'alashiya';
+export type CampaignMode = 'slice_6y' | 'full_12y';
+export type Season = 'spring' | 'summer' | 'harvest' | 'winter';
+export type TurnPhase =
+  | 'kiln_desk'
+  | 'relief_map'
+  | 'palace_decrees'
+  | 'seasons_reckoning'
+  | 'epilogue';
+
+export type PillarId =
+  | 'metallurgy'
+  | 'literacy'
+  | 'maritime'
+  | 'agriculture'
+  | 'diplomacy';
+
+export type PillarTier = 4 | 3 | 2 | 1;
+
+export type ResourceId =
+  | 'grain'
+  | 'copper'
+  | 'tin'
+  | 'timber'
+  | 'silver'
+  | 'bronze';
+
+export type Stockpile = Record<ResourceId, number>;
+
+export type NodeId =
+  | 'ugarit'
+  | 'hattusa'
+  | 'carchemish'
+  | 'alashiya'
+  | 'pi_ramesses'
+  | 'mycenae'
+  | 'assyria';
+
+export type TradeRouteId =
+  | 'ugarit_alashiya'
+  | 'ugarit_hattusa'
+  | 'ugarit_egypt'
+  | 'ugarit_carchemish'
+  | 'carchemish_assyria'
+  | 'alashiya_egypt'
+  | 'mycenae_alashiya'
+  | 'hattusa_carchemish';
+
+export type SeaPeoplesGroup =
+  | 'sherden'
+  | 'peleset'
+  | 'tjeker'
+  | 'lukka'
+  | 'denyen';
+
+export type SealEmblem =
+  | 'ugarit'
+  | 'hattusa'
+  | 'egypt'
+  | 'alashiya'
+  | 'carchemish'
+  | 'sea_peoples'
+  | 'scribe'
+  | 'foundry';
+
+export type OmenId =
+  | 'scribe_plague'
+  | 'great_tremor'
+  | 'tin_embargo'
+  | 'historical_ugarit';
+
+export type LegacyEndingId =
+  | 'iron_dawn'
+  | 'hollow_fortress'
+  | 'new_peoples'
+  | 'exodus_fleet'
+  | 'kiln_baked_silence';
+
+export interface PillarDowngradeEvent {
+  turn: number;
+  fromTier: PillarTier;
+  toTier: PillarTier;
+  cause: string;
+}
+
+export interface PillarState {
+  id: PillarId;
+  tier: PillarTier;
+  stability: number; // 0..100
+  history: PillarDowngradeEvent[];
+}
+
+export interface MapNodeState {
+  id: NodeId;
+  name: string;
+  title: string;
+  region: string;
+  x: number; // SVG relief coordinate (0..1000)
+  y: number; // SVG relief coordinate (0..620)
+  status: 'thriving' | 'strained' | 'besieged' | 'fallen';
+  stability: number; // 0..100 for AI resilience
+  trust: number; // 0..100 with player
+  exports: ResourceId[];
+  needs: ResourceId[];
+  isPlayer: boolean;
+  fallenTurn?: number;
+}
+
+export interface RouteOrder {
+  mode: 'import' | 'aid';
+  sendResource: ResourceId;
+  sendAmount: number;
+  receiveResource?: ResourceId;
+  receiveAmount?: number;
+}
+
+export interface TradeRouteState {
+  id: TradeRouteId;
+  from: NodeId;
+  to: NodeId;
+  label: string;
+  primaryResource: ResourceId;
+  kind: 'sea' | 'land';
+  transitTurns: number;
+  basePiracy: number; // 0..1
+  status: 'active' | 'strained' | 'snapped';
+  escortAssigned: number;
+  order?: RouteOrder;
+  /** Quadratic Bezier control point for inlaid SVG wire rendering */
+  curveX: number;
+  curveY: number;
+}
+
+export interface InTransitShipment {
+  id: string;
+  routeId: TradeRouteId;
+  from: NodeId;
+  to: NodeId;
+  resource: ResourceId;
+  amount: number;
+  arrivesOnTurn: number;
+  escorted: boolean;
+  kind: 'import' | 'aid';
+}
+
+export interface SeaPeoplesWave {
+  id: string;
+  group: SeaPeoplesGroup;
+  strength: number; // 15..100
+  targetNode: NodeId;
+  arrivesOnTurn: number;
+  origin: string;
+  kind: 'fleet' | 'ox_cart';
+}
+
+export interface DispatchEffect {
+  resources?: Partial<Stockpile>;
+  legitimacy?: number;
+  citadelIntegrity?: number;
+  scribes?: number;
+  ironPips?: number;
+  pillarStability?: Partial<Record<PillarId, number>>;
+  nodeTrust?: Partial<Record<NodeId, number>>;
+  nodeStability?: Partial<Record<NodeId, number>>;
+  createObligation?: {
+    targetNode: NodeId;
+    resource: ResourceId;
+    amount: number;
+    dueInTurns: number;
+    label: string;
+  };
+  spawnRefugees?: number;
+  archiveQuote?: string;
+}
+
+export interface DispatchChoice {
+  id: string;
+  label: string;
+  tone: 'aid' | 'bargain' | 'refuse' | 'bold' | 'note';
+  stakesSummary: string;
+  effect: DispatchEffect;
+}
+
+export interface ClayDispatch {
+  id: string;
+  templateId: string;
+  senderNode: NodeId | 'palace';
+  senderName: string;
+  senderTitle: string;
+  seal: SealEmblem;
+  sentTurn: number;
+  arrivedTurn: number;
+  title: string;
+  body: string;
+  mandatory: boolean;
+  answeredChoiceId?: string;
+  choices: DispatchChoice[];
+  highlightNodes: NodeId[];
+  highlightResources: ResourceId[];
+}
+
+export interface PendingObligation {
+  id: string;
+  targetNode: NodeId;
+  resource: ResourceId;
+  amount: number;
+  dueOnTurn: number;
+  label: string;
+  fulfilled: boolean;
+}
+
+export interface PalaceDecreeSpec {
+  id: string;
+  title: string;
+  inscription: string;
+  summary: string;
+  mechanicalTag: string;
+  repeatable: boolean;
+  minTurn?: number;
+  requiresPillar?: { id: PillarId; minTier: PillarTier };
+  resourceDelta?: Partial<Stockpile>;
+  legitimacyDelta?: number;
+  citadelDelta?: number;
+  scribesDelta?: number;
+  galleysDelta?: number;
+  chariotsDelta?: number;
+  ironPipsDelta?: number;
+  pillarStabilityDelta?: Partial<Record<PillarId, number>>;
+  forceDowngradePillar?: PillarId;
+  nodeTrustDelta?: Partial<Record<NodeId, number>>;
+  refugeesSavedDelta?: number;
+  archiveQuote: string;
+}
+
+export interface CrisisStance {
+  id: string;
+  label: string;
+  requirementText?: string;
+  available: boolean;
+  lockedReason?: string;
+  riskLabel: 'Low Risk' | 'Moderate Risk' | 'High Risk' | 'Desperate';
+  summary: string;
+}
+
+export interface CrisisEvent {
+  id: string;
+  kind:
+    | 'sea_peoples_raid'
+    | 'earthquake'
+    | 'drought_spike'
+    | 'labor_strike'
+    | 'palace_conspiracy';
+  title: string;
+  description: string;
+  targetNode: NodeId;
+  severity: number; // 1..100
+  group?: SeaPeoplesGroup;
+  stances: CrisisStance[];
+  resolvedStanceId?: string;
+  outcomeText?: string;
+}
+
+export interface FiredTabletRecord {
+  turn: number;
+  yearBce: number;
+  season: Season;
+  headline: string;
+  quote: string;
+  literacyTierAtFiring: PillarTier;
+  damaged: boolean;
+  category: 'decree' | 'dispatch' | 'collapse' | 'crisis' | 'pivot';
+}
+
+export interface CollapseSeedProfile {
+  seed: string;
+  droughtPeakTurn: number;
+  droughtEpicenter: 'anatolia' | 'levant';
+  quakeStormTurn: number;
+  tinCollapseTurn: number;
+}
+
+export interface TurnAllocations {
+  bronzeBatches: number;
+  useScrapSmelting: boolean;
+  fundIronBloomery: boolean;
+  granaryRation: 'full' | 'tight' | 'starvation';
+  scribeFunding: 'full' | 'reduced' | 'none';
+  repairWalls: boolean;
+  buildExodusArk: boolean;
+}
+
+export interface TurnForecast {
+  resourceDelta: Stockpile;
+  projectedStockpile: Stockpile;
+  unmetGrainDeficit: number;
+  unmetBronzeDeficit: number;
+  homeDefensePower: number;
+  galleysAvailable: number;
+  chariotsAvailable: number;
+  ironPipsNext: number;
+  warnings: string[];
+}
+
+export interface EpilogueReport {
+  endingId: LegacyEndingId;
+  title: string;
+  outcomeTier: string;
+  yearExcavated: number;
+  trenchCode: string;
+  curatorSummary: string;
+  scores: {
+    yearsEndured: number;
+    turnsSurvived: number;
+    refugeesSaved: number;
+    archiveIntegrity: number;
+    ironProgress: number;
+    pillarsIntact: number;
+  };
+  tablets: FiredTabletRecord[];
+}
+
+export interface KingdomDefinition {
+  id: KingdomId;
+  name: string;
+  ruler: string;
+  subtitle: string;
+  difficulty: 'Signature' | 'Hard' | 'Tactical' | 'Economic';
+  homeNode: NodeId;
+  strengthSummary: string;
+  vulnerabilitySummary: string;
+  uniqueMechanicTitle: string;
+  uniqueMechanicDesc: string;
+  startingStockpile: Stockpile;
+  startingPillars: Record<PillarId, PillarTier>;
+  startingGalleys: number;
+  startingChariots: number;
+  startingScribes: number;
+  startingIronPips: number;
+  baseHarvestGrain: number;
+  basePopulationGrainUpkeep: number;
+}
+
+export interface GameState {
+  version: number;
+  turn: number; // 1..maxTurns
+  maxTurns: number; // 24 (slice) or 48 (full)
+  yearIndex: number; // 1..12
+  yearBce: number; // 1192..1180
+  season: Season;
+  phase: TurnPhase;
+  kingdomId: KingdomId;
+  homeNode: NodeId;
+  mode: CampaignMode;
+  omens: OmenId[];
+  seedProfile: CollapseSeedProfile;
+  prng: PrngState;
+
+  stockpile: Stockpile;
+  pillars: Record<PillarId, PillarState>;
+  citadelIntegrity: number; // 0..100 (0 = capital falls)
+  legitimacy: number; // 0..100
+  scribes: number;
+  galleysTotal: number;
+  chariotsTotal: number;
+
+  ironPips: number; // 0..12
+  ironStage: 'none' | 'early' | 'tempered';
+  ironTemperedTurns: number;
+  exodusArks: number; // 0..4
+  settledFederates: number;
+  federateGroups: SeaPeoplesGroup[];
+  refugeesSaved: number;
+  globalCollapseIndex: number; // 0..100
+
+  nodes: Record<NodeId, MapNodeState>;
+  routes: Record<TradeRouteId, TradeRouteState>;
+  inTransit: InTransitShipment[];
+  seaPeoplesWaves: SeaPeoplesWave[];
+
+  activeDispatches: ClayDispatch[];
+  seenDispatchTemplates: string[];
+  pendingObligations: PendingObligation[];
+
+  allocations: TurnAllocations;
+  signedDecreesThisTurn: string[];
+  enactedDecreeIds: string[];
+  pendingPillarDowngrades: PillarId[];
+
+  activeCrisis: CrisisEvent | null;
+  turnEventsLog: string[];
+  firedTablets: FiredTabletRecord[];
+  epilogue: EpilogueReport | null;
+
+  actionCount: number;
+}
+
+export type GameAction =
+  | { type: 'ANSWER_DISPATCH'; dispatchId: string; choiceId: string }
+  | { type: 'ADVANCE_TO_RELIEF_MAP' }
+  | { type: 'SET_BRONZE_BATCHES'; batches: number; useScrap?: boolean }
+  | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }
+  | { type: 'SET_ROUTE_ORDER'; routeId: TradeRouteId; order?: RouteOrder }
+  | { type: 'SET_ROUTE_ESCORT'; routeId: TradeRouteId; count: number }
+  | { type: 'SET_GRANARY_RATION'; ration: 'full' | 'tight' | 'starvation' }
+  | { type: 'SET_SCRIBE_FUNDING'; funding: 'full' | 'reduced' | 'none' }
+  | { type: 'TOGGLE_WALL_REPAIR'; enabled: boolean }
+  | { type: 'TOGGLE_EXODUS_ARK'; enabled: boolean }
+  | { type: 'ADVANCE_TO_DECREES' }
+  | { type: 'RETURN_TO_RELIEF_MAP' }
+  | { type: 'ENACT_DECREE'; decreeId: string }
+  | { type: 'DISMANTLE_PILLAR'; pillarId: PillarId; voluntary: boolean }
+  | { type: 'LAUNCH_EXODUS_EVACUATION' }
+  | { type: 'ADVANCE_TO_RECKONING' }
+  | { type: 'RESOLVE_CRISIS_STANCE'; stanceId: string }
+  | { type: 'FIRE_KILN' };

@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import {
+  generateSeedCode,
+  KINGDOMS,
+  type CampaignMode,
+  type KingdomId,
+  type OmenId,
+} from '@last-kiln/sim';
+import { useGameStore } from '../store/gameStore';
+
+const KINGDOM_IDS: KingdomId[] = ['ugarit', 'hattusa', 'egypt', 'alashiya'];
+
+const OMENS: { id: OmenId; label: string; desc: string }[] = [
+  {
+    id: 'scribe_plague',
+    label: 'Scribe Plague',
+    desc: 'Begin at Literacy Tier 2 — fractured UI & pictograms from Day 1.',
+  },
+  {
+    id: 'tin_embargo',
+    label: 'Tin Embargo',
+    desc: 'Eastern overland tin caravans collapse early — forcing an urgent Iron Pivot.',
+  },
+  {
+    id: 'great_tremor',
+    label: 'The Great Tremor',
+    desc: 'Aegean earthquake storms strike twice as often across the Mediterranean.',
+  },
+];
+
+export function TitleScreen() {
+  const hasSavedGame = useGameStore((s) => s.hasSavedGame);
+  const savedGame = useGameStore((s) => s.game);
+  const startNewCampaign = useGameStore((s) => s.startNewCampaign);
+  const resumeSavedCampaign = useGameStore((s) => s.resumeSavedCampaign);
+
+  const [kingdomId, setKingdomId] = useState<KingdomId>('ugarit');
+  const [mode, setMode] = useState<CampaignMode>('slice_6y');
+  const [seed, setSeed] = useState<string>(() => generateSeedCode(1192));
+  const [omens, setOmens] = useState<OmenId[]>([]);
+
+  const toggleOmen = (id: OmenId) => {
+    setOmens((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
+  };
+
+  return (
+    <main className="title-folio">
+      <header className="folio-hero">
+        <div>
+          <div className="folio-kicker">HAVEN GAMES • LATE BRONZE AGE COLLAPSE (c. 1192–1180 BCE)</div>
+          <h1 className="folio-title">THE LAST KILN</h1>
+          <p style={{ maxInlineSize: '66ch', marginBlockStart: '8px', fontSize: '1.05rem', color: 'var(--text-secondary)' }}>
+            A reverse-tech-tree survival strategy and epistolary crisis simulator. Copper and tin arteries snap,
+            displaced Sea Peoples swell from fallen neighbors, your own Palace Archive UI erodes as scribes vanish,
+            and every desperate decree is fired in clay for archaeologists 3,000 years later.
+          </p>
+        </div>
+
+        {hasSavedGame && savedGame.phase !== 'epilogue' && (
+          <button
+            type="button"
+            id="btn-resume-campaign"
+            className="btn-primary-cta"
+            onClick={resumeSavedCampaign}
+          >
+            Resume {KINGDOMS[savedGame.kingdomId].name} (T{savedGame.turn}/{savedGame.maxTurns})
+          </button>
+        )}
+      </header>
+
+      <section aria-label="Choose Your Bronze Age Kingdom">
+        <div className="stepper-row" style={{ marginBlockEnd: '10px' }}>
+          <h2 className="panel-title">1. Select Your Seat of Power</h2>
+          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            Ugarit is the signature recommended first campaign
+          </span>
+        </div>
+
+        <div className="kingdom-grid">
+          {KINGDOM_IDS.map((id) => {
+            const k = KINGDOMS[id];
+            const selected = kingdomId === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                id={`btn-kingdom-${id}`}
+                className="kingdom-card"
+                aria-pressed={selected}
+                onClick={() => setKingdomId(id)}
+              >
+                <div className="stepper-row">
+                  <strong className="display-font" style={{ fontSize: '1.06rem' }}>
+                    {k.name}
+                  </strong>
+                  <span className="risk-tag">{k.difficulty}</span>
+                </div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--clay-baked)', fontWeight: 600 }}>
+                  {k.ruler} — {k.subtitle}
+                </div>
+                <p style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  <strong>Strength:</strong> {k.strengthSummary}
+                </p>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                  <strong>Vulnerability:</strong> {k.vulnerabilitySummary}
+                </p>
+                <div
+                  className="tabular"
+                  style={{
+                    fontSize: '0.73rem',
+                    paddingBlockStart: '6px',
+                    borderBlockStart: '1px solid var(--border-hairline)',
+                    color: 'var(--ink-700)',
+                  }}
+                >
+                  Pillars: Met T{k.startingPillars.metallurgy} • Lit T{k.startingPillars.literacy} • Sea T
+                  {k.startingPillars.maritime} • Ag T{k.startingPillars.agriculture} • Dip T
+                  {k.startingPillars.diplomacy}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section
+        className="panel-surface"
+        aria-label="Campaign Settings and Collapse Seed"
+        style={{ padding: '18px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px' }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h2 className="panel-title">2. Campaign Horizon</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <button
+              type="button"
+              id="btn-mode-slice"
+              className="seg-btn"
+              aria-pressed={mode === 'slice_6y'}
+              style={{ padding: '10px' }}
+              onClick={() => setMode('slice_6y')}
+            >
+              <strong>6-Year Accelerated</strong>
+              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>24 Turns (~20 min)</div>
+            </button>
+            <button
+              type="button"
+              id="btn-mode-full"
+              className="seg-btn"
+              aria-pressed={mode === 'full_12y'}
+              style={{ padding: '10px' }}
+              onClick={() => setMode('full_12y')}
+            >
+              <strong>12-Year Collapse</strong>
+              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>48 Turns (~60 min)</div>
+            </button>
+          </div>
+
+          <div style={{ marginBlockStart: '6px' }}>
+            <label htmlFor="seed-input" style={{ display: 'block', fontSize: '0.8rem', marginBlockEnd: '4px', color: 'var(--text-secondary)' }}>
+              Deterministic Collapse Seed (Drought, Quakes & Tin Severance):
+            </label>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                id="seed-input"
+                type="text"
+                className="tabular"
+                value={seed}
+                onChange={(e) => setSeed(e.target.value.toUpperCase())}
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  border: '1px solid var(--border-strong)',
+                  background: 'var(--surface-recessed)',
+                  borderRadius: '3px',
+                }}
+              />
+              <button
+                type="button"
+                className="btn-subtle"
+                onClick={() => setSeed(generateSeedCode(Math.floor(Math.random() * 99999)))}
+              >
+                Roll Seed
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <h2 className="panel-title">3. Omens of the Eclipse (Optional Modifiers)</h2>
+          {OMENS.map((o) => {
+            const active = omens.includes(o.id);
+            return (
+              <button
+                key={o.id}
+                type="button"
+                id={`btn-omen-${o.id}`}
+                className="seg-btn"
+                aria-pressed={active}
+                style={{ textAlign: 'start', padding: '8px 10px' }}
+                onClick={() => toggleOmen(o.id)}
+              >
+                <strong>{active ? '✓ ' : ''}{o.label}</strong>
+                <div style={{ fontSize: '0.74rem', opacity: 0.88 }}>{o.desc}</div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+        <button
+          type="button"
+          id="btn-start-campaign"
+          className="kiln-btn"
+          style={{ paddingInline: '28px', paddingBlock: '12px', fontSize: '0.96rem' }}
+          onClick={() => startNewCampaign({ kingdomId, mode, seed, omens })}
+        >
+          Open the Royal Archive as {KINGDOMS[kingdomId].name} →
+        </button>
+      </div>
+    </main>
+  );
+}

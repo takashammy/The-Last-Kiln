@@ -1,0 +1,22 @@
+{
+  "name": "the-last-kiln-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Last Kiln — The Bronze Age Collapse (c. 1192–1180 BCE): Reverse-tech-tree survival strategy & epistolary crisis simulator",
+  "scripts": {
+    "dev": "pnpm --filter @last-kiln/client dev",
+    "build": "pnpm --filter @last-kiln/sim build && pnpm --filter @last-kiln/client build",
+    "test": "pnpm --filter @last-kiln/sim test",
+    "balance": "pnpm --filter @last-kiln/balance run simulate",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

@@ -1,0 +1,1351 @@
+import { PALACE_DECREES } from './data/decrees.js';
+import { DISPATCH_TEMPLATES } from './data/dispatches.js';
+import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
+import { buildEpilogueReport } from './epilogue.js';
+import {
+  BRONZE_BATCH_COPPER,
+  BRONZE_BATCH_OUTPUT,
+  BRONZE_BATCH_TIMBER,
+  BRONZE_BATCH_TIN,
+  computeTurnForecast,
+  getAssignedEscorts,
+  getDroughtSeverity,
+  getEffectiveRoutePiracy,
+  getExodusArkCost,
+  getIronResearchCost,
+  getRoutePartnerNode,
+  isRouteUsableByPlayer,
+  SCRAP_BATCH_COPPER,
+  SCRAP_BATCH_OUTPUT,
+  SCRAP_BATCH_TIMBER,
+  WALL_REPAIR_GAIN,
+  WALL_REPAIR_TIMBER,
+} from './forecast.js';
+import { chance, createPrng, generateSeedCode, nextInt, pick } from './prng.js';
+import type {
+  CampaignMode,
+  ClayDispatch,
+  CollapseSeedProfile,
+  CrisisEvent,
+  FiredTabletRecord,
+  GameAction,
+  GameState,
+  KingdomId,
+  NodeId,
+  OmenId,
+  PillarId,
+  PillarState,
+  PillarTier,
+  ResourceId,
+  SeaPeoplesGroup,
+  Season,
+  Stockpile,
+  TradeRouteId,
+  TurnAllocations,
+} from './types.js';
+
+const SEASONS: readonly Season[] = ['spring', 'summer', 'harvest', 'winter'];
+const SEA_GROUPS: readonly SeaPeoplesGroup[] = ['sherden', 'peleset', 'tjeker', 'lukka', 'denyen'];
+
+export interface NewGameConfig {
+  kingdomId?: KingdomId;
+  mode?: CampaignMode;
+  seed?: string;
+  omens?: OmenId[];
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function defaultAllocations(): TurnAllocations {
+  return {
+    bronzeBatches: 0,
+    useScrapSmelting: false,
+    fundIronBloomery: false,
+    granaryRation: 'full',
+    scribeFunding: 'full',
+    repairWalls: false,
+    buildExodusArk: false,
+  };
+}
+
+function cloneState(state: GameState): GameState {
+  return JSON.parse(JSON.stringify(state)) as GameState;
+}
+
+function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
+  const candidates = DISPATCH_TEMPLATES.filter((t) => {
+    if (state.turn < t.minTurn || state.turn > t.maxTurn) return false;
+    // Avoid immediate repeats unless deck is nearly exhausted
+    if (state.seenDispatchTemplates.includes(t.id)) return false;
+    if (t.senderNode === state.homeNode) return false;
+    if (t.requiresAliveNode && state.nodes[t.requiresAliveNode].status === 'fallen') {
+      // Allow a haunting "Ghost Letter" arriving 1 turn after a city falls!
+      const fallenTurn = state.nodes[t.requiresAliveNode].fallenTurn;
+      if (fallenTurn === undefined || state.turn - fallenTurn > 1) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const pool =
+    candidates.length >= 2
+      ? candidates
+      : DISPATCH_TEMPLATES.filter((t) => t.senderNode !== state.homeNode);
+
+  // Diplomatic Order Tier 1 cuts off most foreign dispatches—leaving only palace/local ones
+  const filteredPool =
+    state.pillars.diplomacy.tier === 1
+      ? pool.filter((t) => t.senderNode === 'palace' || t.seal === 'sea_peoples')
+      : pool;
+
+  const usablePool = filteredPool.length > 0 ? filteredPool : pool;
+  const count = state.turn === 1 ? 2 : Math.min(2, usablePool.length);
+  const picked: ClayDispatch[] = [];
+  const usedIds = new Set<string>();
+
+  for (let i = 0; i < count; i++) {
+    const remaining = usablePool.filter((t) => !usedIds.has(t.id));
+    if (remaining.length === 0) break;
+    const [tpl, nextPrng] = pick(state.prng, remaining);
+    state.prng = nextPrng;
+    usedIds.add(tpl.id);
+    state.seenDispatchTemplates.push(tpl.id);
+
+    // Clear seen history when nearly cycled so 48-turn runs never starve for letters
+    if (state.seenDispatchTemplates.length >= DISPATCH_TEMPLATES.length - 2) {
+      state.seenDispatchTemplates = [tpl.id];
+    }
+
+    const literacyDelayPenalty = state.pillars.literacy.tier <= 2 ? 1 : 0;
+    const lag = tpl.senderNode === 'palace' ? 0 : tpl.transitLag + literacyDelayPenalty;
+    picked.push({
+      id: `disp-${state.turn}-${i}-${tpl.id}`,
+      templateId: tpl.id,
+      senderNode: tpl.senderNode,
+      senderName: tpl.senderName,
+      senderTitle: tpl.senderTitle,
+      seal: tpl.seal,
+      sentTurn: Math.max(1, state.turn - lag),
+      arrivedTurn: state.turn,
+      title: tpl.title,
+      body: tpl.body,
+      mandatory: tpl.mandatory,
+      choices: tpl.choices.map((c) => ({ ...c })),
+      highlightNodes: [...tpl.highlightNodes],
+      highlightResources: [...tpl.highlightResources],
+    });
+  }
+
+  return picked;
+}
+
+export function createInitialState(config: NewGameConfig = {}): GameState {
+  const kingdomId: KingdomId = config.kingdomId ?? 'ugarit';
+  const mode: CampaignMode = config.mode ?? 'slice_6y';
+  const seed = config.seed?.trim() || generateSeedCode();
+  const omens: OmenId[] = [...(config.omens ?? [])];
+  const kingdom = KINGDOMS[kingdomId];
+  const maxTurns = mode === 'slice_6y' ? 24 : 48;
+
+  let prng = createPrng(seed);
+  const [droughtOffset, p1] = nextInt(prng, 0, mode === 'slice_6y' ? 6 : 12);
+  prng = p1;
+  const [epicenterRoll, p2] = chance(prng, 0.5);
+  prng = p2;
+  const [quakeOffset, p3] = nextInt(prng, 0, mode === 'slice_6y' ? 5 : 10);
+  prng = p3;
+  const [tinOffset, p4] = nextInt(prng, 0, mode === 'slice_6y' ? 4 : 8);
+  prng = p4;
+
+  const tinBase = omens.includes('tin_embargo')
+    ? mode === 'slice_6y'
+      ? 6
+      : 10
+    : mode === 'slice_6y'
+      ? 13
+      : 26;
+
+  const seedProfile: CollapseSeedProfile = {
+    seed,
+    droughtPeakTurn: (mode === 'slice_6y' ? 12 : 24) + droughtOffset,
+    droughtEpicenter: epicenterRoll ? 'anatolia' : 'levant',
+    quakeStormTurn: (mode === 'slice_6y' ? 8 : 16) + quakeOffset,
+    tinCollapseTurn: tinBase + tinOffset,
+  };
+
+  const pillars = {} as Record<PillarId, PillarState>;
+  const pillarIds: PillarId[] = ['metallurgy', 'literacy', 'maritime', 'agriculture', 'diplomacy'];
+  for (const pid of pillarIds) {
+    let tier: PillarTier = kingdom.startingPillars[pid];
+    if (pid === 'literacy' && omens.includes('scribe_plague')) {
+      tier = 2;
+    }
+    pillars[pid] = {
+      id: pid,
+      tier,
+      stability: 82,
+      history: [],
+    };
+  }
+
+  const state: GameState = {
+    version: 1,
+    turn: 1,
+    maxTurns,
+    yearIndex: 1,
+    yearBce: 1192,
+    season: 'spring',
+    phase: 'kiln_desk',
+    kingdomId,
+    homeNode: kingdom.homeNode,
+    mode,
+    omens,
+    seedProfile,
+    prng,
+
+    stockpile: { ...kingdom.startingStockpile },
+    pillars,
+    citadelIntegrity: 92,
+    legitimacy: 78,
+    scribes: kingdom.startingScribes,
+    galleysTotal: kingdom.startingGalleys,
+    chariotsTotal: kingdom.startingChariots,
+
+    ironPips: kingdom.startingIronPips,
+    ironStage: 'none',
+    ironTemperedTurns: 0,
+    exodusArks: 0,
+    settledFederates: 0,
+    federateGroups: [],
+    refugeesSaved: 0,
+    globalCollapseIndex: 14,
+
+    nodes: createInitialNodes(kingdom.homeNode),
+    routes: createInitialRoutes(),
+    inTransit: [],
+    seaPeoplesWaves: [
+      {
+        id: 'wave-init-1',
+        group: 'sherden',
+        strength: 28,
+        targetNode: kingdom.homeNode,
+        arrivesOnTurn: mode === 'slice_6y' ? 4 : 6,
+        origin: 'Western Aegean',
+        kind: 'fleet',
+      },
+    ],
+
+    activeDispatches: [],
+    seenDispatchTemplates: [],
+    pendingObligations: [],
+
+    allocations: defaultAllocations(),
+    signedDecreesThisTurn: [],
+    enactedDecreeIds: [],
+    pendingPillarDowngrades: [],
+
+    activeCrisis: null,
+    turnEventsLog: [
+      `Year 1 (1192 BCE), Spring — ${kingdom.ruler} opens the Royal Archive of ${kingdom.name}.`,
+    ],
+    firedTablets: [],
+    epilogue: null,
+    actionCount: 0,
+  };
+
+  state.activeDispatches = generateDispatchesForTurn(state);
+  return state;
+}
+
+function recordTablet(
+  state: GameState,
+  headline: string,
+  quote: string,
+  category: FiredTabletRecord['category'],
+): void {
+  const tier = state.pillars.literacy.tier;
+  state.firedTablets.push({
+    turn: state.turn,
+    yearBce: state.yearBce,
+    season: state.season,
+    headline,
+    quote,
+    literacyTierAtFiring: tier,
+    damaged: tier <= 2,
+    category,
+  });
+}
+
+function applyPillarStabilityDelta(state: GameState, pid: PillarId, delta: number): void {
+  const p = state.pillars[pid];
+  p.stability = clamp(p.stability + delta, 0, 100);
+  if (p.stability <= 0 && p.tier > 1 && !state.pendingPillarDowngrades.includes(pid)) {
+    state.pendingPillarDowngrades.push(pid);
+  }
+}
+
+function executePillarDowngrade(
+  state: GameState,
+  pid: PillarId,
+  voluntary: boolean,
+  cause: string,
+): void {
+  const p = state.pillars[pid];
+  if (p.tier <= 1) return;
+
+  const fromTier = p.tier;
+  const toTier = (p.tier - 1) as PillarTier;
+  p.tier = toTier;
+  p.stability = 68;
+  p.history.push({ turn: state.turn, fromTier, toTier, cause });
+  state.pendingPillarDowngrades = state.pendingPillarDowngrades.filter((id) => id !== pid);
+
+  // Voluntary dismantling extracts desperate emergency salvage!
+  if (voluntary) {
+    switch (pid) {
+      case 'metallurgy':
+        state.stockpile.bronze += 24;
+        state.turnEventsLog.push('Dismantled Royal Forges: Salvaged +24 Bronze from palace armories.');
+        break;
+      case 'literacy':
+        state.citadelIntegrity = clamp(state.citadelIntegrity + 16, 0, 100);
+        state.chariotsTotal += 1;
+        state.scribes = Math.max(0, state.scribes - 6);
+        state.turnEventsLog.push('Conscripted Archive Scribes: +16 Citadel Integrity, +1 Chariot Levy.');
+        break;
+      case 'maritime':
+        state.stockpile.timber += 80;
+        state.stockpile.silver += 60;
+        state.galleysTotal = Math.max(0, state.galleysTotal - 1);
+        state.turnEventsLog.push('Broke Up Merchant Hulls: Salvaged +80 Timber and +60 Silver.');
+        break;
+      case 'agriculture':
+        state.stockpile.grain += 145;
+        state.refugeesSaved += 120;
+        state.turnEventsLog.push('Abandoned Outer Estates: Seized +145 Grain into the inner citadel.');
+        break;
+      case 'diplomacy':
+        state.stockpile.silver += 135;
+        state.turnEventsLog.push('Repudiated Great King Oaths: Kept +135 Silver in the royal vault.');
+        break;
+    }
+  } else {
+    state.turnEventsLog.push(
+      `PILLAR COLLAPSED: ${PILLAR_META[pid].name} fell from Tier ${fromTier} to Tier ${toTier} (${PILLAR_META[pid].tiers[toTier].title}).`,
+    );
+  }
+
+  // Maritime Tier 1 permanently severs sea trade routes
+  if (pid === 'maritime' && toTier === 1) {
+    for (const r of Object.values(state.routes)) {
+      if (r.kind === 'sea' && (r.from === state.homeNode || r.to === state.homeNode)) {
+        r.status = 'snapped';
+        r.escortAssigned = 0;
+        r.order = undefined;
+      }
+    }
+  }
+
+  recordTablet(
+    state,
+    `${PILLAR_META[pid].name} Fell to Tier ${toTier}`,
+    voluntary
+      ? `By desperate decree, we dismantled ${PILLAR_META[pid].tiers[fromTier].title} to survive another season.`
+      : `${PILLAR_META[pid].tiers[fromTier].title} collapsed under the weight of the catastrophe.`,
+    'collapse',
+  );
+}
+
+function generateCrisisForTurn(state: GameState, forecastDefense: number): CrisisEvent | null {
+  // 1. Check arriving Sea Peoples wave targeting home node
+  const arrivingWaveIdx = state.seaPeoplesWaves.findIndex(
+    (w) => w.targetNode === state.homeNode && w.arrivesOnTurn <= state.turn,
+  );
+  if (arrivingWaveIdx !== -1) {
+    const wave = state.seaPeoplesWaves[arrivingWaveIdx]!;
+    state.seaPeoplesWaves.splice(arrivingWaveIdx, 1);
+
+    const groupName = wave.group.charAt(0).toUpperCase() + wave.group.slice(1);
+    const { galleysAssigned } = getAssignedEscorts(state);
+    const galleysHome = Math.max(0, state.galleysTotal - galleysAssigned);
+    const canSally = state.pillars.maritime.tier >= 3 && galleysHome >= 1 && state.stockpile.bronze >= 8;
+    const canHarborChains = state.pillars.maritime.tier >= 2;
+    const canFederate = state.pillars.diplomacy.tier >= 2 && state.stockpile.grain >= 60;
+    const canBribe = state.stockpile.silver >= 75;
+
+    return {
+      id: `crisis-raid-${state.turn}`,
+      kind: 'sea_peoples_raid',
+      title: `${groupName} ${wave.kind === 'fleet' ? 'Armada' : 'Migrant Column'} at the Gate`,
+      description: `Displaced ${groupName} warriors (${wave.strength} strength) from ${wave.origin} strike ${state.nodes[state.homeNode].name}. Your Home Defense stands at ${forecastDefense}. Choose your tactical stance.`,
+      targetNode: state.homeNode,
+      severity: wave.strength,
+      group: wave.group,
+      stances: [
+        {
+          id: 'sally_force',
+          label: 'Sally Forth & Crush the Landing',
+          requirementText: 'Maritime ≥ T3, 1+ Home Galley, 8 Bronze',
+          available: canSally,
+          lockedReason: !canSally ? 'Requires Maritime T3+, 1 unescorted Home Galley & 8 Bronze' : undefined,
+          riskLabel: forecastDefense >= wave.strength ? 'Low Risk' : 'High Risk',
+          summary:
+            forecastDefense >= wave.strength
+              ? 'Decisive counter-strike: shatter the force cleanly (-8 Bronze, +10 Legitimacy).'
+              : 'Outnumbered sally: heavy bronze/hull losses (-14 Bronze, moderate wall damage).',
+        },
+        {
+          id: 'harbor_chains',
+          label: 'Draw Harbor Chains & Hold Citadel',
+          requirementText: 'Maritime ≥ T2',
+          available: canHarborChains,
+          lockedReason: !canHarborChains ? 'Harbor chains already lost (Maritime T1)' : undefined,
+          riskLabel: 'Moderate Risk',
+          summary: 'Protect the inner palace and kiln (-8 to -16 Walls), sacrificing outer docks (-14 Maritime Stability).',
+        },
+        {
+          id: 'settle_federates',
+          label: 'Offer Frontier Settlement Pact',
+          requirementText: 'Diplomacy ≥ T2 & 60 Grain',
+          available: canFederate,
+          lockedReason: !canFederate ? 'Requires Diplomacy T2+ and 60 Grain' : undefined,
+          riskLabel: 'Moderate Risk',
+          summary:
+            'Grant coastal villages to the migrants (-60 Grain, -10 Legitimacy). Gains +12 permanent defense & advances The New Peoples ending.',
+        },
+        {
+          id: 'bribe_divert',
+          label: 'Pay Silver & Divert Fleet Elsewhere',
+          requirementText: '75 Silver',
+          available: canBribe,
+          lockedReason: !canBribe ? 'Requires 75 Silver' : undefined,
+          riskLabel: 'Low Risk',
+          summary: 'Pay 75 Silver to steer raiders toward a rival coast (spares walls, hurts regional stability).',
+        },
+        {
+          id: 'endure_assault',
+          label: 'Brace Behind Barred Gates',
+          available: true,
+          riskLabel: 'Desperate',
+          summary: 'Absorb the assault with whatever garrison remains on the ramparts.',
+        },
+      ],
+    };
+  }
+
+  // 2. Earthquake Storm check
+  const quakeChance = state.omens.includes('great_tremor') ? 0.28 : 0.14;
+  const nearQuakePeak = Math.abs(state.turn - state.seedProfile.quakeStormTurn) <= 2;
+  const [quakeHit, nextP] = chance(state.prng, nearQuakePeak ? quakeChance * 2.1 : quakeChance * 0.55);
+  state.prng = nextP;
+
+  if (state.turn >= 3 && quakeHit) {
+    return {
+      id: `crisis-quake-${state.turn}`,
+      kind: 'earthquake',
+      title: 'The Aegean Earthquake Storm',
+      description:
+        'A violent tectonic tremor rolls beneath the citadel foundations, cracking limestone bastions, toppling grain amphorae, and threatening the Palace Archive ovens.',
+      targetNode: state.homeNode,
+      severity: 45,
+      stances: [
+        {
+          id: 'save_kiln_archive',
+          label: 'Brace the Royal Archive & Kiln',
+          available: true,
+          riskLabel: 'Moderate Risk',
+          summary: 'Protect Literacy Pillar & scribes; outer walls take -16 Integrity.',
+        },
+        {
+          id: 'shore_walls',
+          label: 'Rush Timber to the Outer Bastions',
+          requirementText: '30 Timber',
+          available: state.stockpile.timber >= 30,
+          lockedReason: state.stockpile.timber < 30 ? 'Requires 30 Timber' : undefined,
+          riskLabel: 'Low Risk',
+          summary: 'Spend 30 Timber to limit wall loss (-4 Walls) while archive suffers minor cracks (-12 Literacy).',
+        },
+        {
+          id: 'salvage_granaries',
+          label: 'Dig Out the Collapsed Granaries',
+          available: true,
+          riskLabel: 'Moderate Risk',
+          summary: 'Save food stores (+45 Grain salvaged); walls suffer -14 Integrity & -14 Literacy.',
+        },
+      ],
+    };
+  }
+
+  // 3. Low-Legitimacy Domestic Conspiracy / Strike
+  if (state.legitimacy <= 38 && state.turn >= 4) {
+    return {
+      id: `crisis-unrest-${state.turn}`,
+      kind: 'palace_conspiracy',
+      title: 'Whispers in the Courtyard',
+      description:
+        'Starving dockworkers and disillusioned nobles question your mandate as trade falters. Armed factions gather outside the throne room.',
+      targetNode: state.homeNode,
+      severity: 50,
+      stances: [
+        {
+          id: 'silver_amnesty',
+          label: 'Distribute Royal Silver & Grain Dole',
+          requirementText: '50 Silver & 50 Grain',
+          available: state.stockpile.silver >= 50 && state.stockpile.grain >= 50,
+          lockedReason: 'Requires 50 Silver and 50 Grain',
+          riskLabel: 'Low Risk',
+          summary: 'Restore +22 Legitimacy and calm the courtyard.',
+        },
+        {
+          id: 'martial_purge',
+          label: 'Suppress Conspirators With Chariots',
+          available: true,
+          riskLabel: 'High Risk',
+          summary: 'Hold order (+10 Legitimacy) at cost of -12 Citadel Integrity and -16 Literacy Stability.',
+        },
+      ],
+    };
+  }
+
+  return null;
+}
+
+function advanceSeasonAndDominoes(state: GameState): void {
+  const forecast = computeTurnForecast(state);
+
+  // 1. Apply staged Phase 2 economy & launch trade shipments
+  const ironCost = getIronResearchCost(state);
+  if (state.allocations.fundIronBloomery && state.ironPips < 12) {
+    if (state.stockpile.timber >= ironCost.timber && state.stockpile.silver >= ironCost.silver) {
+      state.stockpile.timber -= ironCost.timber;
+      state.stockpile.silver -= ironCost.silver;
+      state.ironPips = Math.min(12, state.ironPips + ironCost.pipsGain);
+      state.turnEventsLog.push(`Bloomery Iron Furnace advanced to ${state.ironPips}/12 pips.`);
+      if (state.ironPips >= 12 && state.ironStage === 'none') {
+        state.ironStage = 'early';
+        state.turnEventsLog.push(
+          'BREAKTHROUGH: Early Bloomery Iron unlocked! Tin dependency broken (4 turns to Tempered Iron).',
+        );
+        recordTablet(
+          state,
+          'First Iron Blades Pulled From the Bloomery',
+          'Our smiths drew tough grey iron from red hill-ore without a single grain of eastern tin.',
+          'pivot',
+        );
+      }
+    }
+  } else if (state.ironStage === 'early') {
+    state.ironTemperedTurns += 1;
+    if (state.ironTemperedTurns >= (state.mode === 'slice_6y' ? 2 : 4)) {
+      state.ironStage = 'tempered';
+      state.turnEventsLog.push(
+        'MASTERY: Quenched & Tempered Iron mastered! Full combat power with near-zero bronze upkeep.',
+      );
+    }
+  }
+
+  // Smelting
+  const batches = Math.max(0, state.allocations.bronzeBatches);
+  if (batches > 0) {
+    if (state.allocations.useScrapSmelting && state.pillars.metallurgy.tier <= 2) {
+      const affordable = Math.min(
+        batches,
+        Math.floor(state.stockpile.copper / SCRAP_BATCH_COPPER),
+        Math.floor(state.stockpile.timber / SCRAP_BATCH_TIMBER),
+      );
+      if (affordable > 0) {
+        state.stockpile.copper -= affordable * SCRAP_BATCH_COPPER;
+        state.stockpile.timber -= affordable * SCRAP_BATCH_TIMBER;
+        state.stockpile.bronze += affordable * SCRAP_BATCH_OUTPUT;
+      }
+    } else {
+      const affordable = Math.min(
+        batches,
+        Math.floor(state.stockpile.copper / BRONZE_BATCH_COPPER),
+        Math.floor(state.stockpile.tin / BRONZE_BATCH_TIN),
+        Math.floor(state.stockpile.timber / BRONZE_BATCH_TIMBER),
+      );
+      if (affordable > 0) {
+        state.stockpile.copper -= affordable * BRONZE_BATCH_COPPER;
+        state.stockpile.tin -= affordable * BRONZE_BATCH_TIN;
+        state.stockpile.timber -= affordable * BRONZE_BATCH_TIMBER;
+        state.stockpile.bronze += affordable * BRONZE_BATCH_OUTPUT;
+      }
+    }
+  }
+
+  // Wall repairs & Exodus Ark
+  if (state.allocations.repairWalls && state.stockpile.timber >= WALL_REPAIR_TIMBER) {
+    state.stockpile.timber -= WALL_REPAIR_TIMBER;
+    state.citadelIntegrity = clamp(state.citadelIntegrity + WALL_REPAIR_GAIN, 0, 100);
+    state.turnEventsLog.push(`Citadel bastions mended (+${WALL_REPAIR_GAIN} Integrity).`);
+  }
+
+  if (state.allocations.buildExodusArk && state.exodusArks < 4) {
+    const arkCost = getExodusArkCost(state);
+    if (
+      state.stockpile.timber >= arkCost.timber &&
+      state.stockpile.silver >= arkCost.silver &&
+      state.stockpile.bronze >= arkCost.bronze
+    ) {
+      state.stockpile.timber -= arkCost.timber;
+      state.stockpile.silver -= arkCost.silver;
+      state.stockpile.bronze -= arkCost.bronze;
+      state.exodusArks += 1;
+      state.turnEventsLog.push(`Secret Exodus Ark Hull #${state.exodusArks}/4 completed in the coves.`);
+      if (state.exodusArks === 4) {
+        recordTablet(
+          state,
+          'The Four Exodus Arks Stand Ready',
+          'Four cedar-ribbed transports sit stocked with seed barley and clay archives, awaiting the king’s signal.',
+          'pivot',
+        );
+      }
+    }
+  }
+
+  // Launch outgoing route orders into maritime/overland transit
+  for (const route of Object.values(state.routes)) {
+    if (!route.order || !isRouteUsableByPlayer(state, route)) continue;
+    const partnerId = getRoutePartnerNode(route, state.homeNode)!;
+    const order = route.order;
+    if (state.stockpile[order.sendResource] >= order.sendAmount) {
+      state.stockpile[order.sendResource] -= order.sendAmount;
+      const piracyRisk = getEffectiveRoutePiracy(state, route);
+      const [raided, nextP] = chance(state.prng, piracyRisk);
+      state.prng = nextP;
+
+      if (raided) {
+        state.turnEventsLog.push(
+          `PIRACY ON ${route.label.toUpperCase()}: Raiders intercepted our shipment! Only 40% got through.`,
+        );
+        applyPillarStabilityDelta(state, 'maritime', -8);
+      }
+      const deliveryFactor = raided ? 0.4 : 1.0;
+
+      if (order.mode === 'aid') {
+        // Fulfill obligations or bolster neighbor directly
+        const sentAmt = Math.round(order.sendAmount * deliveryFactor);
+        state.nodes[partnerId].stability = clamp(state.nodes[partnerId].stability + Math.round(sentAmt / 6), 0, 100);
+        state.nodes[partnerId].trust = clamp(state.nodes[partnerId].trust + 12, 0, 100);
+        for (const ob of state.pendingObligations) {
+          if (!ob.fulfilled && ob.targetNode === partnerId && ob.resource === order.sendResource) {
+            ob.fulfilled = true;
+            applyPillarStabilityDelta(state, 'diplomacy', 10);
+            state.turnEventsLog.push(`Fulfilled treaty oath: ${ob.label}.`);
+          }
+        }
+      } else if (order.receiveResource && order.receiveAmount) {
+        const recv = Math.round(order.receiveAmount * deliveryFactor);
+        state.inTransit.push({
+          id: `ship-${state.turn}-${route.id}`,
+          routeId: route.id,
+          from: partnerId,
+          to: state.homeNode,
+          resource: order.receiveResource,
+          amount: recv,
+          arrivesOnTurn: state.turn + route.transitTurns,
+          escorted: route.escortAssigned > 0,
+          kind: 'import',
+        });
+      }
+    }
+    route.order = undefined;
+  }
+
+  // Deliver shipments arriving this turn
+  const stillInTransit = [];
+  for (const ship of state.inTransit) {
+    if (ship.arrivesOnTurn <= state.turn) {
+      state.stockpile[ship.resource] += ship.amount;
+      state.turnEventsLog.push(
+        `Shipment arrived from ${state.nodes[ship.from].name}: +${ship.amount} ${ship.resource.toUpperCase()}.`,
+      );
+    } else {
+      stillInTransit.push(ship);
+    }
+  }
+  state.inTransit = stillInTransit;
+
+  // Apply base seasonal income, harvest, upkeep, and rations
+  const kingdom = KINGDOMS[state.kingdomId];
+  if (state.kingdomId === 'alashiya') {
+    state.stockpile.copper += 45;
+  }
+  const activePlayerRoutes = Object.values(state.routes).filter((r) => isRouteUsableByPlayer(state, r));
+  if (state.pillars.diplomacy.tier >= 2) {
+    state.stockpile.silver += activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11);
+  }
+  if (state.season === 'harvest') {
+    const drought = getDroughtSeverity(state);
+    const agMult =
+      state.pillars.agriculture.tier === 4
+        ? 1
+        : state.pillars.agriculture.tier === 3
+          ? 0.8
+          : state.pillars.agriculture.tier === 2
+            ? 0.55
+            : 0.3;
+    const harvestGain = Math.round(kingdom.baseHarvestGrain * agMult * (1 - drought));
+    state.stockpile.grain += harvestGain;
+    state.turnEventsLog.push(
+      `Harvest yield: +${harvestGain} Grain (Drought severity ${Math.round(drought * 100)}%).`,
+    );
+  }
+
+  // Timber & military bronze upkeep
+  const timberBurn = state.season === 'winter' ? 24 : 10;
+  state.stockpile.timber = Math.max(0, state.stockpile.timber - timberBurn);
+
+  const { galleysAssigned, chariotsAssigned } = getAssignedEscorts(state);
+  const ironDiscount = state.ironStage === 'tempered' ? 0.25 : state.ironStage === 'early' ? 0.65 : 1.0;
+  const bronzeUpkeep = Math.round(
+    (state.galleysTotal * 2 + state.chariotsTotal * 3 + (galleysAssigned + chariotsAssigned) * 2) *
+      ironDiscount,
+  );
+  if (state.stockpile.bronze >= bronzeUpkeep) {
+    state.stockpile.bronze -= bronzeUpkeep;
+  } else {
+    const gap = bronzeUpkeep - state.stockpile.bronze;
+    state.stockpile.bronze = 0;
+    applyPillarStabilityDelta(state, 'metallurgy', -(10 + gap));
+    state.turnEventsLog.push(`Bronze armory shortfall (-${gap}): Metallurgy stability eroded.`);
+  }
+
+  // Grain rationing & starvation check
+  const rationMult =
+    state.allocations.granaryRation === 'full'
+      ? 1.0
+      : state.allocations.granaryRation === 'tight'
+        ? 0.72
+        : 0.45;
+  const grainNeeded = Math.round(kingdom.basePopulationGrainUpkeep * rationMult);
+  if (state.allocations.granaryRation === 'tight') {
+    state.legitimacy = clamp(state.legitimacy - 4, 0, 100);
+  } else if (state.allocations.granaryRation === 'starvation') {
+    state.legitimacy = clamp(state.legitimacy - 11, 0, 100);
+    applyPillarStabilityDelta(state, 'agriculture', -12);
+    applyPillarStabilityDelta(state, 'literacy', -8);
+  } else {
+    state.legitimacy = clamp(state.legitimacy + 2, 0, 100);
+  }
+
+  if (state.stockpile.grain >= grainNeeded) {
+    state.stockpile.grain -= grainNeeded;
+  } else {
+    state.stockpile.grain = 0;
+    state.legitimacy = clamp(state.legitimacy - 16, 0, 100);
+    state.citadelIntegrity = clamp(state.citadelIntegrity - 8, 0, 100);
+    applyPillarStabilityDelta(state, 'agriculture', -22);
+    applyPillarStabilityDelta(state, 'literacy', -14);
+    state.turnEventsLog.push('FAMINE: Granaries ran dry! Unrest surged and scribes fled the archive.');
+  }
+
+  // Scribe Guild upkeep — rising regional chaos drains the archive even when funded
+  const chaosArchiveDrain =
+    state.globalCollapseIndex >= 68 ? -7 : state.globalCollapseIndex >= 42 ? -4 : 1;
+  if (state.allocations.scribeFunding === 'full') {
+    if (state.stockpile.silver >= 28 && state.stockpile.grain >= 18) {
+      state.stockpile.silver -= 28;
+      state.stockpile.grain -= 18;
+      applyPillarStabilityDelta(state, 'literacy', chaosArchiveDrain);
+    } else {
+      applyPillarStabilityDelta(state, 'literacy', -18);
+      state.scribes = Math.max(0, state.scribes - 2);
+      state.turnEventsLog.push('Could not pay full Scribal Guild stipends: Literacy stability dropped.');
+    }
+  } else if (state.allocations.scribeFunding === 'reduced') {
+    state.stockpile.silver = Math.max(0, state.stockpile.silver - 12);
+    state.stockpile.grain = Math.max(0, state.stockpile.grain - 8);
+    applyPillarStabilityDelta(state, 'literacy', -13);
+    state.scribes = Math.max(0, state.scribes - 1);
+  } else {
+    applyPillarStabilityDelta(state, 'literacy', -26);
+    state.scribes = Math.max(0, state.scribes - 3);
+  }
+
+  // Check overdue diplomatic obligations
+  const activeObligations = [];
+  for (const ob of state.pendingObligations) {
+    if (ob.fulfilled) continue;
+    if (state.turn >= ob.dueOnTurn) {
+      applyPillarStabilityDelta(state, 'diplomacy', -18);
+      state.nodes[ob.targetNode].trust = clamp(state.nodes[ob.targetNode].trust - 22, 0, 100);
+      state.nodes[ob.targetNode].stability = clamp(state.nodes[ob.targetNode].stability - 15, 0, 100);
+      state.turnEventsLog.push(`BROKEN OATH: Failed to deliver ${ob.label}!`);
+      recordTablet(
+        state,
+        `Broken Treaty With ${state.nodes[ob.targetNode].name}`,
+        `We pledged ${ob.amount} ${ob.resource} to ${state.nodes[ob.targetNode].name}, yet sent empty air.`,
+        'dispatch',
+      );
+    } else {
+      activeObligations.push(ob);
+    }
+  }
+  state.pendingObligations = activeObligations;
+
+  // 2. Systemic Dominoes: Eastern Tin Severance + Neighbor AI Collapse + Living Sea Peoples spawning
+  if (
+    state.turn === state.seedProfile.tinCollapseTurn &&
+    state.routes.carchemish_assyria.status !== 'snapped'
+  ) {
+    state.routes.carchemish_assyria.status = 'snapped';
+    state.turnEventsLog.push(
+      'SYSTEMIC SHOCK: Eastern Overland Tin Caravans permanently severed beyond the Euphrates!',
+    );
+    recordTablet(
+      state,
+      'The Tin Road Snaps',
+      'No tin mules crossed the Tigris this season. Without tin, the Bronze Age itself begins to die.',
+      'collapse',
+    );
+  }
+
+  const paceMult = state.mode === 'slice_6y' ? 1.75 : 1.0;
+  for (const node of Object.values(state.nodes)) {
+    if (node.isPlayer || node.status === 'fallen') continue;
+    let drain = (2.2 + state.globalCollapseIndex * 0.055) * paceMult;
+    if (node.id === 'mycenae') drain *= 1.45; // Aegean collapses first historically
+    if (node.id === 'pi_ramesses') drain *= 0.45; // Egypt endures longest
+    if (node.id === 'hattusa' && state.seedProfile.droughtEpicenter === 'anatolia') drain *= 1.3;
+
+    const [variance, nextP] = nextInt(state.prng, -2, 3);
+    state.prng = nextP;
+    node.stability = clamp(Math.round(node.stability - drain + variance), 0, 100);
+
+    if (node.stability <= 0) {
+      node.status = 'fallen';
+      node.fallenTurn = state.turn;
+      state.globalCollapseIndex = clamp(state.globalCollapseIndex + 16, 0, 100);
+      state.turnEventsLog.push(
+        `KINGDOM FALLEN: ${node.name} has burned! Its inlaid trade threads snap into oxidized verdigris.`,
+      );
+      recordTablet(
+        state,
+        `${node.name} Turned to Ash`,
+        `Beacon fires along the coast confirm ${node.name} has fallen; displaced fleets darken the horizon.`,
+        'collapse',
+      );
+
+      // Snap connected trade routes
+      for (const r of Object.values(state.routes)) {
+        if (r.from === node.id || r.to === node.id) {
+          r.status = 'snapped';
+          r.escortAssigned = 0;
+          r.order = undefined;
+        }
+      }
+
+      // Dynamic Living Sea Peoples: Fallen neighbor spawns a real migrant armada/ox-cart wave!
+      const [group, pG] = pick(state.prng, SEA_GROUPS);
+      state.prng = pG;
+      const strength = clamp(32 + Math.round(state.globalCollapseIndex * 0.45), 32, 78);
+      state.seaPeoplesWaves.push({
+        id: `wave-fall-${state.turn}-${node.id}`,
+        group,
+        strength,
+        targetNode: state.homeNode,
+        arrivesOnTurn: state.turn + 2,
+        origin: `Ruins of ${node.name}`,
+        kind: node.id === 'hattusa' || node.id === 'carchemish' ? 'ox_cart' : 'fleet',
+      });
+    } else if (node.stability < 35) {
+      node.status = 'besieged';
+    } else if (node.stability < 62) {
+      node.status = 'strained';
+    } else {
+      node.status = 'thriving';
+    }
+  }
+
+  // Periodic Sea Peoples escalation even before neighbors fall
+  const raidInterval = state.mode === 'slice_6y' ? 4 : 6;
+  const hasUpcomingWave = state.seaPeoplesWaves.some((w) => w.targetNode === state.homeNode);
+  if (!hasUpcomingWave && state.turn % raidInterval === 0 && state.turn < state.maxTurns - 1) {
+    const [group, pG] = pick(state.prng, SEA_GROUPS);
+    state.prng = pG;
+    state.seaPeoplesWaves.push({
+      id: `wave-sea-${state.turn}`,
+      group,
+      strength: clamp(26 + Math.round(state.turn * (state.mode === 'slice_6y' ? 1.9 : 1.0)), 28, 76),
+      targetNode: state.homeNode,
+      arrivesOnTurn: state.turn + 2,
+      origin: 'Eastern Mediterranean',
+      kind: state.season === 'winter' ? 'ox_cart' : 'fleet',
+    });
+  }
+
+  // Agriculture Tier 1 famine defection feeds raiders
+  if (state.pillars.agriculture.tier === 1) {
+    state.legitimacy = clamp(state.legitimacy - 6, 0, 100);
+    state.globalCollapseIndex = clamp(state.globalCollapseIndex + 4, 0, 100);
+  }
+
+  // Global collapse rises naturally with time
+  state.globalCollapseIndex = clamp(
+    state.globalCollapseIndex + (state.mode === 'slice_6y' ? 3 : 2),
+    0,
+    100,
+  );
+
+  // Subtle historical check: auto-collapse any remaining 0-stability pillars before next turn
+  for (const pid of [...state.pendingPillarDowngrades]) {
+    executePillarDowngrade(state, pid, false, 'Unchecked systemic collapse');
+  }
+
+  // 3. Fire a summary tablet for the season if none fired this turn
+  const firedThisTurn = state.firedTablets.some((t) => t.turn === state.turn);
+  if (!firedThisTurn) {
+    const literacyTier = state.pillars.literacy.tier;
+    const summaryQuote =
+      literacyTier >= 3
+        ? `Granaries held ${state.stockpile.grain} grain and ${state.stockpile.bronze} bronze as ${state.season} closed.`
+        : `Tally notches cut by hearthlight; walls stood at ${state.citadelIntegrity > 50 ? 'firm' : 'cracked'} masonry.`;
+    recordTablet(
+      state,
+      `Season Ledger — ${state.yearBce} BCE (${state.season.toUpperCase()})`,
+      summaryQuote,
+      'dispatch',
+    );
+  }
+
+  // 4. Check defeat or campaign completion
+  if (state.citadelIntegrity <= 0) {
+    state.citadelIntegrity = 0;
+    state.phase = 'epilogue';
+    state.epilogue = buildEpilogueReport(state, 'kiln_baked_silence');
+    return;
+  }
+
+  if (state.turn >= state.maxTurns) {
+    state.phase = 'epilogue';
+    state.epilogue = buildEpilogueReport(state);
+    return;
+  }
+
+  // 5. Advance clock to next Season
+  state.turn += 1;
+  const seasonIdx = (state.turn - 1) % 4;
+  state.season = SEASONS[seasonIdx]!;
+  state.yearIndex = Math.floor((state.turn - 1) / 4) + 1;
+  state.yearBce = 1192 - (state.yearIndex - 1);
+  state.phase = 'kiln_desk';
+  state.activeCrisis = null;
+  state.signedDecreesThisTurn = [];
+  state.allocations = {
+    ...defaultAllocations(),
+    granaryRation: state.allocations.granaryRation,
+    scribeFunding: state.allocations.scribeFunding,
+  };
+  state.activeDispatches = generateDispatchesForTurn(state);
+
+  // Keep turn log concise (preserve latest season transition note + forecast hint)
+  if (forecast.warnings.length > 0 && state.turnEventsLog.length > 10) {
+    state.turnEventsLog = state.turnEventsLog.slice(-8);
+  }
+}
+
+export function applyAction(prevState: GameState, action: GameAction): GameState {
+  if (prevState.phase === 'epilogue') {
+    return prevState;
+  }
+
+  const state = cloneState(prevState);
+  state.actionCount += 1;
+
+  switch (action.type) {
+    case 'ANSWER_DISPATCH': {
+      if (state.phase !== 'kiln_desk') return prevState;
+      const disp = state.activeDispatches.find((d) => d.id === action.dispatchId);
+      if (!disp || disp.answeredChoiceId) return prevState;
+      const choice = disp.choices.find((c) => c.id === action.choiceId);
+      if (!choice) return prevState;
+
+      disp.answeredChoiceId = choice.id;
+      const eff = choice.effect;
+
+      if (eff.resources) {
+        for (const [res, amt] of Object.entries(eff.resources) as [ResourceId, number][]) {
+          state.stockpile[res] = Math.max(0, state.stockpile[res] + amt);
+        }
+      }
+      if (eff.legitimacy) {
+        state.legitimacy = clamp(state.legitimacy + eff.legitimacy, 0, 100);
+      }
+      if (eff.citadelIntegrity) {
+        state.citadelIntegrity = clamp(state.citadelIntegrity + eff.citadelIntegrity, 0, 100);
+      }
+      if (eff.scribes) {
+        state.scribes = Math.max(0, state.scribes + eff.scribes);
+      }
+      if (eff.ironPips) {
+        state.ironPips = clamp(state.ironPips + eff.ironPips, 0, 12);
+        if (state.ironPips >= 12 && state.ironStage === 'none') {
+          state.ironStage = 'early';
+        }
+      }
+      if (eff.pillarStability) {
+        for (const [pid, delta] of Object.entries(eff.pillarStability) as [PillarId, number][]) {
+          applyPillarStabilityDelta(state, pid, delta);
+        }
+      }
+      if (eff.nodeTrust) {
+        for (const [nid, delta] of Object.entries(eff.nodeTrust) as [NodeId, number][]) {
+          state.nodes[nid].trust = clamp(state.nodes[nid].trust + delta, 0, 100);
+        }
+      }
+      if (eff.nodeStability) {
+        for (const [nid, delta] of Object.entries(eff.nodeStability) as [NodeId, number][]) {
+          state.nodes[nid].stability = clamp(state.nodes[nid].stability + delta, 0, 100);
+        }
+      }
+      if (eff.createObligation) {
+        state.pendingObligations.push({
+          id: `ob-${state.turn}-${state.actionCount}`,
+          targetNode: eff.createObligation.targetNode,
+          resource: eff.createObligation.resource,
+          amount: eff.createObligation.amount,
+          dueOnTurn: state.turn + eff.createObligation.dueInTurns,
+          label: eff.createObligation.label,
+          fulfilled: false,
+        });
+      }
+      if (eff.spawnRefugees) {
+        state.refugeesSaved += eff.spawnRefugees;
+      }
+      // Special dispatch bonus for Exodus keel choice
+      if (choice.id === 'approve_secret_keels') {
+        state.exodusArks = Math.min(4, state.exodusArks + 1);
+      }
+      if (eff.archiveQuote) {
+        recordTablet(state, disp.title, eff.archiveQuote, 'dispatch');
+      }
+
+      state.turnEventsLog.push(`Stamped reply to "${disp.title}": ${choice.label}.`);
+      return state;
+    }
+
+    case 'ADVANCE_TO_RELIEF_MAP': {
+      if (state.phase !== 'kiln_desk') return prevState;
+      const unansweredMandatory = state.activeDispatches.some(
+        (d) => d.mandatory && !d.answeredChoiceId,
+      );
+      if (unansweredMandatory) return prevState;
+      state.phase = 'relief_map';
+      return state;
+    }
+
+    case 'SET_BRONZE_BATCHES': {
+      if (state.phase !== 'relief_map') return prevState;
+      const useScrap = Boolean(action.useScrap) && state.pillars.metallurgy.tier <= 2;
+      state.allocations.useScrapSmelting = useScrap;
+      const maxCopper = Math.floor(
+        state.stockpile.copper / (useScrap ? SCRAP_BATCH_COPPER : BRONZE_BATCH_COPPER),
+      );
+      const maxTin = useScrap ? 99 : Math.floor(state.stockpile.tin / BRONZE_BATCH_TIN);
+      const maxTimber = Math.floor(
+        state.stockpile.timber / (useScrap ? SCRAP_BATCH_TIMBER : BRONZE_BATCH_TIMBER),
+      );
+      const maxAllowed = Math.max(0, Math.min(8, maxCopper, maxTin, maxTimber));
+      state.allocations.bronzeBatches = clamp(Math.floor(action.batches), 0, maxAllowed);
+      return state;
+    }
+
+    case 'TOGGLE_IRON_BLOOMERY': {
+      if (state.phase !== 'relief_map') return prevState;
+      if (state.ironPips >= 12) {
+        state.allocations.fundIronBloomery = false;
+        return state;
+      }
+      state.allocations.fundIronBloomery = action.enabled;
+      return state;
+    }
+
+    case 'SET_ROUTE_ORDER': {
+      if (state.phase !== 'relief_map') return prevState;
+      const route = state.routes[action.routeId];
+      if (!route || !isRouteUsableByPlayer(state, route)) return prevState;
+      route.order = action.order;
+      return state;
+    }
+
+    case 'SET_ROUTE_ESCORT': {
+      if (state.phase !== 'relief_map') return prevState;
+      const route = state.routes[action.routeId];
+      if (!route || !isRouteUsableByPlayer(state, route)) return prevState;
+      const maxPerLane = route.kind === 'sea' && state.pillars.maritime.tier <= 2 ? 1 : 2;
+      const { galleysAssigned, chariotsAssigned } = getAssignedEscorts(state);
+      const poolTotal = route.kind === 'sea' ? state.galleysTotal : state.chariotsTotal;
+      const currentlyUsedElsewhere =
+        (route.kind === 'sea' ? galleysAssigned : chariotsAssigned) - route.escortAssigned;
+      const available = Math.max(0, poolTotal - currentlyUsedElsewhere);
+      route.escortAssigned = clamp(Math.floor(action.count), 0, Math.min(maxPerLane, available));
+      return state;
+    }
+
+    case 'SET_GRANARY_RATION': {
+      if (state.phase !== 'relief_map') return prevState;
+      state.allocations.granaryRation = action.ration;
+      return state;
+    }
+
+    case 'SET_SCRIBE_FUNDING': {
+      if (state.phase !== 'relief_map') return prevState;
+      state.allocations.scribeFunding = action.funding;
+      return state;
+    }
+
+    case 'TOGGLE_WALL_REPAIR': {
+      if (state.phase !== 'relief_map') return prevState;
+      state.allocations.repairWalls = action.enabled;
+      return state;
+    }
+
+    case 'TOGGLE_EXODUS_ARK': {
+      if (state.phase !== 'relief_map') return prevState;
+      state.allocations.buildExodusArk = action.enabled && state.exodusArks < 4;
+      return state;
+    }
+
+    case 'ADVANCE_TO_DECREES': {
+      if (state.phase !== 'relief_map') return prevState;
+      state.phase = 'palace_decrees';
+      return state;
+    }
+
+    case 'RETURN_TO_RELIEF_MAP': {
+      if (state.phase !== 'palace_decrees') return prevState;
+      state.phase = 'relief_map';
+      return state;
+    }
+
+    case 'ENACT_DECREE': {
+      if (state.phase !== 'palace_decrees') return prevState;
+      const decree = PALACE_DECREES.find((d) => d.id === action.decreeId);
+      if (!decree) return prevState;
+      if (!decree.repeatable && state.enactedDecreeIds.includes(decree.id)) return prevState;
+      if (state.signedDecreesThisTurn.includes(decree.id)) return prevState;
+      if (
+        decree.requiresPillar &&
+        state.pillars[decree.requiresPillar.id].tier < decree.requiresPillar.minTier
+      ) {
+        return prevState;
+      }
+
+      // Check affordable negative resource deltas
+      if (decree.resourceDelta) {
+        for (const [res, amt] of Object.entries(decree.resourceDelta) as [ResourceId, number][]) {
+          if (amt < 0 && state.stockpile[res] + amt < 0) return prevState;
+        }
+        for (const [res, amt] of Object.entries(decree.resourceDelta) as [ResourceId, number][]) {
+          state.stockpile[res] = Math.max(0, state.stockpile[res] + amt);
+        }
+      }
+
+      if (decree.legitimacyDelta) {
+        state.legitimacy = clamp(state.legitimacy + decree.legitimacyDelta, 0, 100);
+      }
+      if (decree.citadelDelta) {
+        state.citadelIntegrity = clamp(state.citadelIntegrity + decree.citadelDelta, 0, 100);
+      }
+      if (decree.scribesDelta) {
+        state.scribes = Math.max(0, state.scribes + decree.scribesDelta);
+      }
+      if (decree.galleysDelta) {
+        state.galleysTotal = Math.max(0, state.galleysTotal + decree.galleysDelta);
+      }
+      if (decree.chariotsDelta) {
+        state.chariotsTotal = Math.max(0, state.chariotsTotal + decree.chariotsDelta);
+      }
+      if (decree.ironPipsDelta) {
+        state.ironPips = clamp(state.ironPips + decree.ironPipsDelta, 0, 12);
+        if (state.ironPips >= 12 && state.ironStage === 'none') {
+          state.ironStage = 'early';
+        }
+      }
+      if (decree.pillarStabilityDelta) {
+        for (const [pid, d] of Object.entries(decree.pillarStabilityDelta) as [PillarId, number][]) {
+          applyPillarStabilityDelta(state, pid, d);
+        }
+      }
+      if (decree.nodeTrustDelta) {
+        for (const [nid, d] of Object.entries(decree.nodeTrustDelta) as [NodeId, number][]) {
+          state.nodes[nid].trust = clamp(state.nodes[nid].trust + d, 0, 100);
+        }
+      }
+      if (decree.refugeesSavedDelta) {
+        state.refugeesSaved += decree.refugeesSavedDelta;
+      }
+      if (decree.forceDowngradePillar) {
+        executePillarDowngrade(state, decree.forceDowngradePillar, false, decree.title);
+      }
+
+      state.signedDecreesThisTurn.push(decree.id);
+      if (!state.enactedDecreeIds.includes(decree.id)) {
+        state.enactedDecreeIds.push(decree.id);
+      }
+      recordTablet(state, decree.title, decree.archiveQuote, 'decree');
+      state.turnEventsLog.push(`Sealed Palace Decree: ${decree.title}.`);
+      return state;
+    }
+
+    case 'DISMANTLE_PILLAR': {
+      if (
+        state.phase !== 'palace_decrees' &&
+        state.phase !== 'relief_map' &&
+        state.phase !== 'seasons_reckoning'
+      ) {
+        return prevState;
+      }
+      if (state.pillars[action.pillarId].tier <= 1) return prevState;
+      executePillarDowngrade(
+        state,
+        action.pillarId,
+        action.voluntary,
+        action.voluntary ? 'Voluntary Palace Triage' : 'Systemic Pillar Collapse',
+      );
+      return state;
+    }
+
+    case 'LAUNCH_EXODUS_EVACUATION': {
+      if (state.exodusArks < 4) return prevState;
+      state.refugeesSaved += 650 + state.scribes * 15;
+      recordTablet(
+        state,
+        'The Final Departure West',
+        'We quenched the royal hearth, sealed the clay archive in cedar chests, and raised black sails into the sunset.',
+        'pivot',
+      );
+      state.phase = 'epilogue';
+      state.epilogue = buildEpilogueReport(state, 'exodus_fleet');
+      return state;
+    }
+
+    case 'ADVANCE_TO_RECKONING': {
+      if (state.phase !== 'palace_decrees') return prevState;
+      if (state.pendingPillarDowngrades.length > 0) return prevState;
+      const forecast = computeTurnForecast(state);
+      state.phase = 'seasons_reckoning';
+      state.activeCrisis = generateCrisisForTurn(state, forecast.homeDefensePower);
+      return state;
+    }
+
+    case 'RESOLVE_CRISIS_STANCE': {
+      if (state.phase !== 'seasons_reckoning' || !state.activeCrisis) return prevState;
+      if (state.activeCrisis.resolvedStanceId) return prevState;
+
+      const crisis = state.activeCrisis;
+      const stance = crisis.stances.find((s) => s.id === action.stanceId);
+      if (!stance || !stance.available) return prevState;
+
+      crisis.resolvedStanceId = stance.id;
+      const forecast = computeTurnForecast(state);
+
+      if (crisis.kind === 'sea_peoples_raid') {
+        const group = crisis.group ?? 'sherden';
+        if (stance.id === 'sally_force') {
+          if (forecast.homeDefensePower >= crisis.severity) {
+            state.stockpile.bronze = Math.max(0, state.stockpile.bronze - 11);
+            state.legitimacy = clamp(state.legitimacy + 9, 0, 100);
+            crisis.outcomeText = `Victory! Your bronze counter-strike shattered the ${group.toUpperCase()} assault before they breached the quay (-11 Bronze, +9 Legitimacy).`;
+          } else {
+            state.stockpile.bronze = Math.max(0, state.stockpile.bronze - 16);
+            state.citadelIntegrity = clamp(state.citadelIntegrity - 17, 0, 100);
+            crisis.outcomeText = `Bloody stalemate! Outnumbered warriors held the beachhead at steep cost (-16 Bronze, -17 Citadel Integrity).`;
+          }
+        } else if (stance.id === 'harbor_chains') {
+          const dmg = forecast.homeDefensePower >= crisis.severity * 0.7 ? 12 : 21;
+          state.citadelIntegrity = clamp(state.citadelIntegrity - dmg, 0, 100);
+          applyPillarStabilityDelta(state, 'maritime', -18);
+          crisis.outcomeText = `Harbor chains held the inner palace (-${dmg} Walls), though outer dockside warehouses burned (-18 Maritime Stability).`;
+        } else if (stance.id === 'settle_federates') {
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 60);
+          state.legitimacy = clamp(state.legitimacy - 12, 0, 100);
+          state.settledFederates += 1;
+          if (!state.federateGroups.includes(group)) {
+            state.federateGroups.push(group);
+          }
+          state.refugeesSaved += 200;
+          crisis.outcomeText = `The ${group.toUpperCase()} laid down torches and settled your coastal frontier (+12 permanent defense, advances The New Peoples path).`;
+          recordTablet(
+            state,
+            `Settlement Pact With the ${group.toUpperCase()}`,
+            `We gave coastal lands and barley to the ${group.toUpperCase()}, swearing them as wardens of the sea gate.`,
+            'pivot',
+          );
+        } else if (stance.id === 'bribe_divert') {
+          state.stockpile.silver = Math.max(0, state.stockpile.silver - 75);
+          state.globalCollapseIndex = clamp(state.globalCollapseIndex + 5, 0, 100);
+          // Hurt another alive neighbor
+          const aliveOthers = Object.values(state.nodes).filter(
+            (n) => !n.isPlayer && n.status !== 'fallen',
+          );
+          if (aliveOthers.length > 0) {
+            const [victim, nextP] = pick(state.prng, aliveOthers);
+            state.prng = nextP;
+            victim.stability = clamp(victim.stability - 16, 0, 100);
+            crisis.outcomeText = `Your silver steered the raiders away—straight toward ${victim.name}'s unprotected coast.`;
+          } else {
+            crisis.outcomeText = `Your silver bought one precious season of peace.`;
+          }
+        } else {
+          const gap = Math.max(10, crisis.severity - forecast.homeDefensePower);
+          const dmg = clamp(Math.round(gap * 0.48), 10, 24);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - dmg, 0, 100);
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 40);
+          applyPillarStabilityDelta(state, 'literacy', -12);
+          crisis.outcomeText = `The assault battered the gates (-${dmg} Citadel Integrity, -40 Grain looted, -12 Literacy Stability).`;
+        }
+      } else if (crisis.kind === 'earthquake') {
+        if (stance.id === 'save_kiln_archive') {
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 16, 0, 100);
+          applyPillarStabilityDelta(state, 'literacy', 6);
+          crisis.outcomeText = 'Scribes braced the clay archive shelves through the aftershocks, while outer ramparts cracked (-16 Walls).';
+        } else if (stance.id === 'shore_walls') {
+          state.stockpile.timber = Math.max(0, state.stockpile.timber - 30);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 4, 0, 100);
+          applyPillarStabilityDelta(state, 'literacy', -12);
+          crisis.outcomeText = 'Cedar buttresses saved the ramparts (-30 Timber, -4 Walls), though tablets shattered in the lower archive.';
+        } else {
+          state.stockpile.grain += 45;
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 14, 0, 100);
+          applyPillarStabilityDelta(state, 'literacy', -14);
+          crisis.outcomeText = 'Workers rescued +45 Grain from fallen jars before fires spread (-14 Walls, -14 Literacy).';
+        }
+      } else if (crisis.kind === 'palace_conspiracy') {
+        if (stance.id === 'silver_amnesty') {
+          state.stockpile.silver = Math.max(0, state.stockpile.silver - 50);
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 50);
+          state.legitimacy = clamp(state.legitimacy + 22, 0, 100);
+          crisis.outcomeText = 'Emergency silver and barley quieted the courtyard (+22 Legitimacy).';
+        } else {
+          state.legitimacy = clamp(state.legitimacy + 10, 0, 100);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 12, 0, 100);
+          applyPillarStabilityDelta(state, 'literacy', -16);
+          crisis.outcomeText = 'Chariots cleared the courtyard in blood (+10 Legitimacy, -12 Walls, -16 Literacy).';
+        }
+      }
+
+      if (crisis.outcomeText) {
+        state.turnEventsLog.push(`CRISIS RESOLVED: ${crisis.outcomeText}`);
+        recordTablet(state, crisis.title, crisis.outcomeText, 'crisis');
+      }
+
+      return state;
+    }
+
+    case 'FIRE_KILN': {
+      if (state.phase !== 'seasons_reckoning') return prevState;
+      if (state.activeCrisis && !state.activeCrisis.resolvedStanceId) return prevState;
+      advanceSeasonAndDominoes(state);
+      return state;
+    }
+
+    default:
+      return prevState;
+  }
+}
