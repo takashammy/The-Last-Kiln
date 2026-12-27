@@ -103,29 +103,95 @@ def cmd_backdrop(args: argparse.Namespace) -> None:
         print(f"Saved {uw_path} ({uw.size[0]}x{uw.size[1]}, {uw_path.stat().st_size // 1024} KB)")
 
 
+def _is_chroma_green(r: int, g: int, b: int) -> bool:
+    return g > 95 and (g - max(r, b)) > 52
+
+
+def _is_pure_green_hole(r: int, g: int, b: int) -> bool:
+    return g > 165 and (g - max(r, b)) > 110
+
+
 def extract_alpha(cell: Image.Image, chroma: str) -> Image.Image:
+    if chroma == "none":
+        return cell.convert("RGBA")
+
     rgba = cell.convert("RGBA")
     w, h = rgba.size
     px = rgba.load()
 
+    if chroma == "green":
+        from collections import deque
+
+        bg = bytearray(w * h)
+        q: deque[tuple[int, int]] = deque()
+
+        # Seed BFS from all 4 cell borders + any enclosed pure neon-green holes (e.g. handle loops)
+        for x in range(w):
+            for y in (0, h - 1):
+                r, g, b, _ = px[x, y]
+                if _is_chroma_green(r, g, b):
+                    idx = y * w + x
+                    if not bg[idx]:
+                        bg[idx] = 1
+                        q.append((x, y))
+        for y in range(h):
+            for x in (0, w - 1):
+                r, g, b, _ = px[x, y]
+                if _is_chroma_green(r, g, b):
+                    idx = y * w + x
+                    if not bg[idx]:
+                        bg[idx] = 1
+                        q.append((x, y))
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                r, g, b, _ = px[x, y]
+                if _is_pure_green_hole(r, g, b):
+                    idx = y * w + x
+                    if not bg[idx]:
+                        bg[idx] = 1
+                        q.append((x, y))
+
+        while q:
+            cx, cy = q.popleft()
+            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                if 0 <= nx < w and 0 <= ny < h:
+                    nidx = ny * w + nx
+                    if not bg[nidx]:
+                        r, g, b, _ = px[nx, ny]
+                        if _is_chroma_green(r, g, b):
+                            bg[nidx] = 1
+                            q.append((nx, ny))
+
+        # Apply alpha=0 to keyed background, and soft-feather + despill ONLY the 2px boundary ring
+        for y in range(h):
+            row_off = y * w
+            for x in range(w):
+                if bg[row_off + x]:
+                    px[x, y] = (0, 0, 0, 0)
+                    continue
+                # Check 4-neighbors for background adjacency (1px ring)
+                near_bg = (
+                    (x > 0 and bg[row_off + x - 1])
+                    or (x + 1 < w and bg[row_off + x + 1])
+                    or (y > 0 and bg[row_off - w + x])
+                    or (y + 1 < h and bg[row_off + w + x])
+                )
+                if near_bg:
+                    r, g, b, _ = px[x, y]
+                    excess = g - max(r, b)
+                    if excess > 14:
+                        t = max(0.0, min(1.0, (58 - excess) / 44.0))
+                        new_g = min(g, int(max(r, b) * 1.03))
+                        px[x, y] = (r, new_g, b, int(255 * t))
+                    elif excess > 4:
+                        new_g = min(g, max(r, b) + 4)
+                        px[x, y] = (r, new_g, b, 255)
+        return rgba
+
     for y in range(h):
         for x in range(w):
             r, g, b, _ = px[x, y]
-            if chroma == "green":
-                # Smooth chroma-key green distance + spill suppression
-                green_excess = g - max(r, b)
-                if green_excess > 72 and g > 110:
-                    px[x, y] = (0, 0, 0, 0)
-                elif green_excess > 24 and g > 85:
-                    t = max(0.0, min(1.0, (72 - green_excess) / 48.0))
-                    # Suppress green fringe
-                    new_g = min(g, int(max(r, b) * 1.04))
-                    px[x, y] = (r, new_g, b, int(255 * t))
-                else:
-                    if g > max(r, b) + 12:
-                        g = max(r, b) + 12
-                    px[x, y] = (r, g, b, 255)
-            elif chroma == "black":
+            if chroma == "black":
                 lum = max(r, g, b)
                 px[x, y] = (r, g, b, lum)
             elif chroma == "white":
@@ -141,7 +207,87 @@ def extract_alpha(cell: Image.Image, chroma: str) -> Image.Image:
     return rgba
 
 
-def trim_and_fit(rgba: Image.Image, target_w: int, target_h: int, pad_ratio: float = 0.06) -> Image.Image:
+def find_smart_splits(sheet: Image.Image, count: int, axis: str) -> list[int]:
+    """Find optimal green-gutter split coordinates near uniform grid boundaries."""
+    w, h = sheet.size
+    length = w if axis == "x" else h
+    if count <= 1:
+        return [0, length]
+
+    px = sheet.load()
+    step = 2
+    # Compute fraction of chroma-green pixels along each scanline
+    green_frac = []
+    if axis == "x":
+        for x in range(w):
+            tot = 0
+            grn = 0
+            for y in range(0, h, step):
+                r, g, b = px[x, y]
+                tot += 1
+                if _is_chroma_green(r, g, b):
+                    grn += 1
+            green_frac.append(grn / max(1, tot))
+    else:
+        for y in range(h):
+            tot = 0
+            grn = 0
+            for x in range(0, w, step):
+                r, g, b = px[x, y]
+                tot += 1
+                if _is_chroma_green(r, g, b):
+                    grn += 1
+            green_frac.append(grn / max(1, tot))
+
+    splits = [0]
+    search_radius = max(12, int(length / count * 0.42))
+    for i in range(1, count):
+        nom = round(i * length / count)
+        lo = max(splits[-1] + 16, nom - search_radius)
+        hi = min(length - 16, nom + search_radius)
+        if lo >= hi:
+            splits.append(nom)
+            continue
+        best_val = max(green_frac[lo:hi])
+        if best_val < 0.85:
+            splits.append(nom)
+            continue
+        # Pick the midpoint of the widest contiguous pure-green band near best_val
+        thresh = max(0.95, best_val - 0.02)
+        best_band = (nom, nom)
+        cur_start = None
+        for idx in range(lo, hi):
+            if green_frac[idx] >= thresh:
+                if cur_start is None:
+                    cur_start = idx
+            else:
+                if cur_start is not None:
+                    if (idx - cur_start) > (best_band[1] - best_band[0]):
+                        best_band = (cur_start, idx)
+                    cur_start = None
+        if cur_start is not None and (hi - cur_start) > (best_band[1] - best_band[0]):
+            best_band = (cur_start, hi)
+        splits.append((best_band[0] + best_band[1]) // 2)
+    splits.append(length)
+    return splits
+
+
+def trim_and_fit(rgba: Image.Image, target_w: int, target_h: int, pad_ratio: float = 0.06, full_bleed: bool = False) -> Image.Image:
+    if full_bleed:
+        cw, ch = rgba.size
+        target_ratio = target_w / target_h
+        curr_ratio = cw / ch
+        if abs(curr_ratio - target_ratio) > 0.01:
+            if curr_ratio > target_ratio:
+                new_w = round(ch * target_ratio)
+                left = (cw - new_w) // 2
+                rgba = rgba.crop((left, 0, left + new_w, ch))
+            else:
+                new_h = round(cw / target_ratio)
+                top = (ch - new_h) // 2
+                rgba = rgba.crop((0, top, cw, top + new_h))
+        return rgba.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
     bbox = rgba.getbbox()
     if bbox:
         rgba = rgba.crop(bbox)
@@ -162,20 +308,25 @@ def cmd_sheet(args: argparse.Namespace) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     sheet = Image.open(args.input).convert("RGB")
     sw, sh = sheet.size
-    cell_w = sw / args.cols
-    cell_h = sh / args.rows
     names = [n.strip() for n in args.names.split(",") if n.strip()]
     target_w, target_h = (int(v) for v in args.size.lower().split("x"))
+
+    if args.chroma == "green" and (args.cols > 1 or args.rows > 1):
+        xs = find_smart_splits(sheet, args.cols, "x")
+        ys = find_smart_splits(sheet, args.rows, "y")
+    else:
+        xs = [round(c * sw / args.cols) for c in range(args.cols + 1)]
+        ys = [round(r * sh / args.rows) for r in range(args.rows + 1)]
 
     idx = 0
     for r in range(args.rows):
         for c in range(args.cols):
             if idx >= len(names):
                 break
-            box = (round(c * cell_w), round(r * cell_h), round((c + 1) * cell_w), round((r + 1) * cell_h))
+            box = (xs[c], ys[r], xs[c + 1], ys[r + 1])
             cell = sheet.crop(box)
             keyed = extract_alpha(cell, args.chroma)
-            fitted = trim_and_fit(keyed, target_w, target_h)
+            fitted = trim_and_fit(keyed, target_w, target_h, full_bleed=(args.chroma == "none"))
             out_path = out_dir / f"{names[idx]}.webp"
             fitted.save(out_path, format="WEBP", quality=args.quality, method=6)
             print(f"Saved {out_path} ({target_w}x{target_h}, {out_path.stat().st_size // 1024} KB)")
@@ -200,7 +351,7 @@ def main() -> None:
     ps.add_argument("input", help="Source contact sheet image")
     ps.add_argument("--cols", type=int, required=True)
     ps.add_argument("--rows", type=int, required=True)
-    ps.add_argument("--chroma", choices=["green", "black", "white"], default="green")
+    ps.add_argument("--chroma", choices=["green", "black", "white", "none"], default="green")
     ps.add_argument("--names", required=True, help="Comma-separated output asset names")
     ps.add_argument("--size", default="256x256", help="Target WxH (e.g. 220x220)")
     ps.add_argument("--out", required=True, help="Output directory")

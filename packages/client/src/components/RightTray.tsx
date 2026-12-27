@@ -1,5 +1,6 @@
 import { computeTurnForecast } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { getPivotSprite, getUnitSprite } from '../assets/assetManifest';
 
 export function RightTray() {
   const game = useGameStore((s) => s.game);
@@ -9,6 +10,18 @@ export function RightTray() {
   const forecast = computeTurnForecast(game);
   const latestTablet = game.firedTablets[game.firedTablets.length - 1];
   const openObligations = game.pendingObligations.filter((o) => !o.fulfilled);
+
+  const ironSprite = getPivotSprite(
+    game.ironStage === 'tempered'
+      ? 'iron_tempered_blade'
+      : game.ironPips > 0
+        ? 'crucible_molten'
+        : 'crucible_cold',
+  );
+  const arkSprite = getPivotSprite(
+    game.exodusArks >= 3 ? 'ark_stage_3' : game.exodusArks >= 1 ? 'ark_stage_2' : 'ark_stage_1',
+  );
+  const forceSprite = getUnitSprite('galley_escort');
 
   const canFireFromTray =
     game.phase === 'seasons_reckoning' &&
@@ -21,7 +34,10 @@ export function RightTray() {
         <h2 className="panel-title">Endgame Pivots</h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem' }}>
           <div className="stepper-row">
-            <span>Bloomery Iron</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {ironSprite && <img src={ironSprite} alt="" aria-hidden="true" style={{ inlineSize: '20px', blockSize: '20px', objectFit: 'contain' }} />}
+              Bloomery Iron
+            </span>
             <strong className="tabular">
               {game.ironStage === 'tempered'
                 ? 'Tempered ✓'
@@ -31,7 +47,10 @@ export function RightTray() {
             </strong>
           </div>
           <div className="stepper-row">
-            <span>Exodus Arks</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {arkSprite && <img src={arkSprite} alt="" aria-hidden="true" style={{ inlineSize: '20px', blockSize: '20px', objectFit: 'contain' }} />}
+              Exodus Arks
+            </span>
             <strong className="tabular">{game.exodusArks}/4 Hulls</strong>
           </div>
           <div className="stepper-row">
@@ -43,7 +62,10 @@ export function RightTray() {
             <strong className="tabular">{game.refugeesSaved}</strong>
           </div>
           <div className="stepper-row">
-            <span>Home Forces</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {forceSprite && <img src={forceSprite} alt="" aria-hidden="true" style={{ inlineSize: '20px', blockSize: '20px', objectFit: 'contain' }} />}
+              Home Forces
+            </span>
             <strong className="tabular">
               {forecast.galleysAvailable} Gal • {forecast.chariotsAvailable} Char
             </strong>

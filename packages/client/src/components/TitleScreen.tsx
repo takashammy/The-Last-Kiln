@@ -9,9 +9,17 @@ import {
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
 import { VIGNETTES } from '../assets/vignettes';
+import { getDlcCrestSprite, getKingdomPlaqueSprite } from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
 
 const KINGDOM_IDS: KingdomId[] = ['ugarit', 'hattusa', 'egypt', 'alashiya'];
+
+const DLC_CREST_MAP: Record<string, string> = {
+  oars_of_the_sea: 'dlc_oars_of_the_sea',
+  ashes_of_the_aegean: 'dlc_ashes_of_the_aegean',
+  eastern_gate: 'dlc_eastern_gate',
+  phoenician_dawn: 'dlc_phoenician_dawn',
+};
 
 const OMENS: { id: OmenId; label: string; desc: string }[] = [
   {
@@ -98,6 +106,7 @@ export function TitleScreen() {
           {KINGDOM_IDS.map((id) => {
             const k = KINGDOMS[id];
             const selected = kingdomId === id;
+            const plaque = getKingdomPlaqueSprite(id);
             return (
               <button
                 key={id}
@@ -107,6 +116,23 @@ export function TitleScreen() {
                 aria-pressed={selected}
                 onClick={() => setKingdomId(id)}
               >
+                {plaque && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'center',
+                      paddingBlock: '2px 4px',
+                      marginBlockEnd: '2px',
+                    }}
+                  >
+                    <img
+                      src={plaque}
+                      alt=""
+                      aria-hidden="true"
+                      style={{ inlineSize: '100%', maxInlineSize: '188px', blockSize: '112px', objectFit: 'contain' }}
+                    />
+                  </div>
+                )}
                 <div className="stepper-row">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <SealMedallion seal={id} size={34} />
@@ -262,22 +288,38 @@ export function TitleScreen() {
           </span>
         </div>
         <div className="expansion-strip">
-          {plannedExpansions.map((exp) => (
-            <article key={exp.id} className="expansion-card">
-              <div className="decree-kicker" style={{ color: 'var(--verdigris-600)' }}>
-                {exp.dlcBadge}
-              </div>
-              <div className="tabular" style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                Script: {exp.defaultScript.replace('_', ' ')}
-              </div>
-              <h3 className="display-font" style={{ fontSize: '0.88rem', marginBlock: '2px' }}>
-                {exp.title}
-              </h3>
-              <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                {exp.description}
-              </p>
-            </article>
-          ))}
+          {plannedExpansions.map((exp) => {
+            const crestKey = DLC_CREST_MAP[exp.id] ?? `dlc_${exp.id}`;
+            const crest = getDlcCrestSprite(crestKey);
+            return (
+              <article key={exp.id} className="expansion-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBlockEnd: '4px' }}>
+                  {crest && (
+                    <img
+                      src={crest}
+                      alt=""
+                      aria-hidden="true"
+                      style={{ inlineSize: '42px', blockSize: '42px', objectFit: 'contain', flexShrink: 0 }}
+                    />
+                  )}
+                  <div>
+                    <div className="decree-kicker" style={{ color: 'var(--verdigris-600)' }}>
+                      {exp.dlcBadge}
+                    </div>
+                    <div className="tabular" style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                      Script: {exp.defaultScript.replace('_', ' ')}
+                    </div>
+                  </div>
+                </div>
+                <h3 className="display-font" style={{ fontSize: '0.88rem', marginBlock: '2px' }}>
+                  {exp.title}
+                </h3>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                  {exp.description}
+                </p>
+              </article>
+            );
+          })}
         </div>
       </section>
     </main>

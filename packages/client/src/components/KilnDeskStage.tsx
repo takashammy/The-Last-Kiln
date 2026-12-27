@@ -1,7 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { getEventSprite } from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
+
+function resolveDispatchHeaderSprite(
+  seal: string,
+  chainTag: string | undefined,
+  highlightResources: readonly string[],
+): string | null {
+  const tag = (chainTag ?? '').toLowerCase();
+  if (tag.includes('quake') || tag.includes('tremor')) return getEventSprite('dsp_quake_header');
+  if (tag.includes('iron') || tag.includes('foundry') || seal === 'foundry') return getEventSprite('dsp_iron_header');
+  if (tag.includes('court') || tag.includes('conspiracy') || seal === 'scribe') return getEventSprite('dsp_court_header');
+  if (seal === 'sea_peoples' || tag.includes('fleet') || tag.includes('sea')) return getEventSprite('dsp_fleet_header');
+  if (highlightResources.includes('tin') || highlightResources.includes('copper')) return getEventSprite('dsp_tin_header');
+  if (highlightResources.includes('grain')) return getEventSprite('dsp_grain_header');
+  return getEventSprite('dsp_court_header');
+}
 
 function renderEmphasizedProse(body: string) {
   const parts = body.split(/(\*\*[^*]+\*\*)/g);
@@ -48,6 +64,9 @@ export function KilnDeskStage() {
     active && active.senderNode !== 'palace' ? game.nodes[active.senderNode] : null;
   const isGhostLetter = senderNode?.status === 'fallen';
   const transitAge = active ? Math.max(0, active.arrivedTurn - active.sentTurn) : 0;
+  const headerRelief = active
+    ? resolveDispatchHeaderSprite(active.seal, active.chainTag, active.highlightResources)
+    : null;
 
   return (
     <section aria-label="Phase 1: The Kiln Desk — Incoming Clay Dispatches">
@@ -79,6 +98,16 @@ export function KilnDeskStage() {
                 onMouseEnter={() => setHighlights(active.highlightNodes, active.highlightResources)}
                 onMouseLeave={() => setHighlights([], [])}
               >
+                {headerRelief && (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBlockEnd: '-4px' }}>
+                    <img
+                      src={headerRelief}
+                      alt=""
+                      aria-hidden="true"
+                      style={{ inlineSize: '100%', maxInlineSize: '360px', blockSize: '64px', objectFit: 'contain' }}
+                    />
+                  </div>
+                )}
                 <div className="tablet-header" style={{ flexDirection: 'column', gap: '8px' }}>
                   <div className="stepper-row" style={{ inlineSize: '100%' }}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>

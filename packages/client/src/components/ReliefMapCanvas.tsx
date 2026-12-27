@@ -283,14 +283,20 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
         {/* Clipped Relief Slab Surface */}
         <g clipPath="url(#map-slab-clip)">
           {dedicatedMapBackdrop ? (
-            <image
-              href={dedicatedMapBackdrop}
-              x={slab.tl.x}
-              y={slab.tl.y}
-              width={slab.tr.x - slab.tl.x}
-              height={slab.bl.y - slab.tl.y}
-              preserveAspectRatio="xMidYMid slice"
-            />
+            (() => {
+              const slabW = slab.br.x - slab.bl.x;
+              const slabH = slab.bl.y - slab.tl.y;
+              return (
+                <image
+                  href={dedicatedMapBackdrop}
+                  x={slab.bl.x - slabW * 0.16}
+                  y={slab.tl.y - slabH * 0.36}
+                  width={slabW * 1.32}
+                  height={slabH * 1.56}
+                  preserveAspectRatio="none"
+                />
+              );
+            })()
           ) : (
             <>
               {/* Oxidized Verdigris Mediterranean Sea Basin */}

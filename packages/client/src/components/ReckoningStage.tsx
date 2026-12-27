@@ -1,5 +1,6 @@
 import { useGameStore } from '../store/gameStore';
 import { VIGNETTES } from '../assets/vignettes';
+import { getEventSprite, getStanceSprite } from '../assets/assetManifest';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
 export function ReckoningStage() {
@@ -17,7 +18,11 @@ export function ReckoningStage() {
       ? VIGNETTES.seaPeoples
       : crisis.kind === 'earthquake'
         ? VIGNETTES.earthquake
-        : VIGNETTES.kilnArchive;
+        : crisis.kind === 'labor_strike'
+          ? (getEventSprite('evt_04_labor_strike') ?? VIGNETTES.kilnArchive)
+          : crisis.kind === 'palace_conspiracy'
+            ? (getEventSprite('evt_03_palace_conspiracy') ?? VIGNETTES.kilnArchive)
+            : (getEventSprite('evt_05_drought_famine') ?? VIGNETTES.kilnArchive);
 
   const vignetteAlt = !crisis
     ? game.era === 'iron_rebirth'
@@ -69,29 +74,44 @@ export function ReckoningStage() {
             </div>
           ) : (
             <div className="stance-grid" role="group" aria-label="Tactical Crisis Stances">
-              {crisis.stances.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  id={`btn-stance-${st.id}`}
-                  className="stance-btn"
-                  disabled={!st.available}
-                  onClick={() => dispatch({ type: 'RESOLVE_CRISIS_STANCE', stanceId: st.id })}
-                >
-                  <span className="risk-tag">{st.riskLabel}</span>
-                  <strong className="display-font" style={{ fontSize: '0.88rem' }}>
-                    {st.label}
-                  </strong>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    {st.summary}
-                  </span>
-                  {st.requirementText && (
-                    <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {st.available ? `Req: ${st.requirementText}` : `Locked: ${st.lockedReason}`}
+              {crisis.stances.map((st) => {
+                const stanceSprite = st.available
+                  ? getStanceSprite(st.id)
+                  : (getStanceSprite('locked_socket') ?? getStanceSprite(st.id));
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    id={`btn-stance-${st.id}`}
+                    className="stance-btn"
+                    disabled={!st.available}
+                    onClick={() => dispatch({ type: 'RESOLVE_CRISIS_STANCE', stanceId: st.id })}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <span className="risk-tag">{st.riskLabel}</span>
+                      {stanceSprite && (
+                        <img
+                          src={stanceSprite}
+                          alt=""
+                          aria-hidden="true"
+                          style={{ inlineSize: '34px', blockSize: '34px', objectFit: 'contain' }}
+                        />
+                      )}
+                    </div>
+                    <strong className="display-font" style={{ fontSize: '0.88rem' }}>
+                      {st.label}
+                    </strong>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                      {st.summary}
                     </span>
-                  )}
-                </button>
-              ))}
+                    {st.requirementText && (
+                      <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {st.available ? `Req: ${st.requirementText}` : `Locked: ${st.lockedReason}`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </article>

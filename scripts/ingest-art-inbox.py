@@ -38,15 +38,15 @@ BATCH_SPECS: list[dict[str, Any]] = [
     {"id": "L1_B08", "lane": "lane1", "kind": "backdrop", "name": "bg_11_desk_iron_rebirth", "out": "backdrops"},
     {"id": "L1_B09", "lane": "lane1", "kind": "backdrop", "name": "bg_12_siege_twilight", "out": "backdrops"},
     {
-        "id": "L1_B10", "lane": "lane1", "kind": "sheet", "cols": 1, "rows": 1, "chroma": "white",
+        "id": "L1_B10", "lane": "lane1", "kind": "sheet", "cols": 1, "rows": 1, "chroma": "none",
         "names": ["evt_03_palace_conspiracy"], "size": "1280x720", "out": "events",
     },
     {
-        "id": "L1_B11", "lane": "lane1", "kind": "sheet", "cols": 1, "rows": 1, "chroma": "white",
+        "id": "L1_B11", "lane": "lane1", "kind": "sheet", "cols": 1, "rows": 1, "chroma": "none",
         "names": ["evt_04_labor_strike"], "size": "1280x720", "out": "events",
     },
     {
-        "id": "L1_B12", "lane": "lane1", "kind": "sheet", "cols": 1, "rows": 1, "chroma": "white",
+        "id": "L1_B12", "lane": "lane1", "kind": "sheet", "cols": 1, "rows": 1, "chroma": "none",
         "names": ["evt_05_drought_famine"], "size": "1280x720", "out": "events",
     },
     {
@@ -402,13 +402,22 @@ def main() -> None:
         print(f"Batches ingested: {ingested}/{len(BATCH_SPECS)} (plus {len(pre_done)} pre-baked backdrops)\n")
         return
 
-    processed = 0
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    jobs = []
     for spec in BATCH_SPECS:
         src = find_input_file(inbox, spec["id"])
         if src:
-            print(f"[{spec['id']}] Processing {src.name} -> assets/{spec['out']}/")
-            run_batch(spec, src)
+            jobs.append((spec, src))
+
+    processed = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        future_map = {pool.submit(run_batch, spec, src): (spec, src) for spec, src in jobs}
+        for fut in as_completed(future_map):
+            spec, src = future_map[fut]
+            fut.result()
             processed += 1
+            print(f"[{processed}/{len(jobs)}] [{spec['id']}] Ingested {src.name} -> assets/{spec['out']}/")
 
     print(f"Ingestion complete: {processed} batch(es) processed from {inbox}.")
 

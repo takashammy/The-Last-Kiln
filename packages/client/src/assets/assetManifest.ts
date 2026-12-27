@@ -86,6 +86,21 @@ export function getAllBackdropUrls(): string[] {
 }
 
 /**
+ * Eagerly warm the browser image cache for all discovered small UI/map/portrait
+ * sprites on initial load so phase, tab, and turn switches render instantaneously.
+ */
+const PRELOADED_SPRITES: HTMLImageElement[] = [];
+if (typeof Image !== 'undefined') {
+  for (const [relPath, url] of Object.entries(WEBP_ASSETS)) {
+    if (relPath.startsWith('./backdrops/')) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    PRELOADED_SPRITES.push(img);
+  }
+}
+
+/**
  * Returns the dedicated bare sandstone Eastern Mediterranean relief map plate
  * ONLY when BG-03 has been ingested (no fallback, so ReliefMapCanvas keeps its
  * procedural limestone topography until BG-03 arrives).
@@ -148,6 +163,26 @@ export function getUiSprite(key: string): string | null {
 
 export function getEventSprite(key: string): string | null {
   return lookup(`./events/${key}.webp`);
+}
+
+export function getPivotSprite(key: string): string | null {
+  return lookup(`./pivots/${key}.webp`);
+}
+
+export function getFxSprite(key: string): string | null {
+  return lookup(`./fx/${key}.webp`);
+}
+
+export function getKingdomPlaqueSprite(kingdomId: string): string | null {
+  return lookup(`./seals/plaque_${kingdomId}.webp`);
+}
+
+export function getDlcCrestSprite(dlcKey: string): string | null {
+  return lookup(`./seals/${dlcKey}.webp`);
+}
+
+export function getStanceSprite(stanceId: string): string | null {
+  return lookup(`./seals/stance_${stanceId}.webp`);
 }
 
 export function getAssetCoverageStats(): { totalWebpLoaded: number; categories: Record<string, number> } {
