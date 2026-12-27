@@ -8,6 +8,22 @@ export function ReckoningStage() {
   const crisis = game.activeCrisis;
   const readyToFireKiln = !crisis || Boolean(crisis.resolvedStanceId);
 
+  const vignetteSrc = !crisis
+    ? '/assets/vignette-kiln-archive.png'
+    : crisis.kind === 'sea_peoples_raid'
+      ? '/assets/vignette-sea-peoples.png'
+      : crisis.kind === 'earthquake'
+        ? '/assets/vignette-earthquake.png'
+        : '/assets/vignette-kiln-archive.png';
+
+  const vignetteAlt = !crisis
+    ? 'Engraved terracotta royal baking kiln glowing beside stacked clay tablets in the archive chamber'
+    : crisis.kind === 'sea_peoples_raid'
+      ? 'Carved stone relief of horned-helmet Sea Peoples war galleys closing on a fortified Mediterranean harbor'
+      : crisis.kind === 'earthquake'
+        ? 'Carved limestone colonnade fracturing and amphorae shattering during an Aegean earthquake storm'
+        : 'Royal archive chamber dimly lit by embers during a palace conspiracy';
+
   return (
     <section
       aria-label="Phase 4: Season's Reckoning & Firing the Royal Kiln"
@@ -15,14 +31,19 @@ export function ReckoningStage() {
     >
       {crisis ? (
         <article className="crisis-banner">
-          <div>
-            <div className="decree-kicker" style={{ color: 'var(--crimson-600)' }}>
-              SEASONAL CRISIS — {crisis.kind.replace(/_/g, ' ').toUpperCase()}
+          <div className="crisis-header-grid">
+            <div>
+              <div className="decree-kicker" style={{ color: 'var(--crimson-600)' }}>
+                SEASONAL CRISIS — {crisis.kind.replace(/_/g, ' ').toUpperCase()}
+              </div>
+              <h2 className="display-font" style={{ fontSize: '1.35rem', marginBlock: '4px' }}>
+                {crisis.title}
+              </h2>
+              <p style={{ fontSize: '0.96rem', lineHeight: 1.55 }}>{crisis.description}</p>
             </div>
-            <h2 className="display-font" style={{ fontSize: '1.35rem', marginBlock: '4px' }}>
-              {crisis.title}
-            </h2>
-            <p style={{ fontSize: '0.96rem', lineHeight: 1.55 }}>{crisis.description}</p>
+            <figure className="vignette-frame crisis-vignette">
+              <img src={vignetteSrc} alt={vignetteAlt} />
+            </figure>
           </div>
 
           {crisis.resolvedStanceId ? (
@@ -68,15 +89,20 @@ export function ReckoningStage() {
           )}
         </article>
       ) : (
-        <div className="panel-surface" style={{ padding: '18px 20px' }}>
-          <div className="decree-kicker">QUIET HORIZON — WATCHTOWERS REPORT NO DIRECT LANDING</div>
-          <h2 className="display-font" style={{ fontSize: '1.15rem', marginBlock: '4px' }}>
-            The Kiln Awaits This Season’s Tablets
-          </h2>
-          <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
-            No storm or armada reached your inner gate this season. Fire the Royal Kiln to resolve maritime shipments,
-            check regional kingdom stability across the Mediterranean, and step into the next season.
-          </p>
+        <div className="panel-surface quiet-horizon-grid">
+          <div>
+            <div className="decree-kicker">QUIET HORIZON — WATCHTOWERS REPORT NO DIRECT LANDING</div>
+            <h2 className="display-font" style={{ fontSize: '1.15rem', marginBlock: '4px' }}>
+              The Kiln Awaits This Season’s Tablets
+            </h2>
+            <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+              No storm or armada reached your inner gate this season. Fire the Royal Kiln to resolve maritime shipments,
+              check regional kingdom stability across the Mediterranean, and step into the next season.
+            </p>
+          </div>
+          <figure className="vignette-frame quiet-vignette">
+            <img src={vignetteSrc} alt={vignetteAlt} />
+          </figure>
         </div>
       )}
 

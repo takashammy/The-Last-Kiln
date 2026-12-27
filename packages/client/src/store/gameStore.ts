@@ -21,7 +21,17 @@ function loadSavedState(): GameState | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as GameState;
-    if (parsed && parsed.version === 1 && parsed.stockpile && parsed.pillars) {
+    if (
+      parsed &&
+      parsed.version === 1 &&
+      parsed.stockpile &&
+      parsed.pillars &&
+      parsed.districts &&
+      parsed.ministers &&
+      parsed.scenarioId &&
+      parsed.writingScript &&
+      parsed.era
+    ) {
       return parsed;
     }
     return null;

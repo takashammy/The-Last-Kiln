@@ -21,16 +21,26 @@ import {
   WALL_REPAIR_GAIN,
   WALL_REPAIR_TIMBER,
 } from './forecast.js';
+import {
+  createInitialDistricts,
+  createInitialMinisters,
+  DISTRICT_FORTIFY_COST,
+  getMinisterStatusFromLoyalty,
+  MINISTER_FAVOR_COST_SILVER,
+  REBIRTH_PROJECTS,
+} from './scenarios.js';
 import { chance, createPrng, generateSeedCode, nextFloat, nextInt, pick } from './prng.js';
 import type {
   CampaignMode,
   ClayDispatch,
   CollapseSeedProfile,
   CrisisEvent,
+  DistrictId,
   FiredTabletRecord,
   GameAction,
   GameState,
   KingdomId,
+  MinisterId,
   NodeId,
   OmenId,
   PillarId,
@@ -39,7 +49,6 @@ import type {
   ResourceId,
   SeaPeoplesGroup,
   Season,
-  Stockpile,
   TradeRouteId,
   TurnAllocations,
 } from './types.js';
@@ -197,7 +206,7 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
   const seed = config.seed?.trim() || generateSeedCode();
   const omens: OmenId[] = [...(config.omens ?? [])];
   const kingdom = KINGDOMS[kingdomId];
-  const maxTurns = mode === 'slice_6y' ? 24 : 48;
+  const maxTurns = mode === 'slice_6y' ? 24 : mode === 'grand_24y' ? 96 : 48;
 
   let prng = createPrng(seed);
   const [droughtOffset, p1] = nextInt(prng, 0, mode === 'slice_6y' ? 6 : 12);
@@ -209,6 +218,7 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
   const [tinOffset, p4] = nextInt(prng, 0, mode === 'slice_6y' ? 4 : 8);
   prng = p4;
 
+  const isHistorical = omens.includes('historical_ugarit');
   const tinBase = omens.includes('tin_embargo')
     ? mode === 'slice_6y'
       ? 6
@@ -217,13 +227,27 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       ? 13
       : 26;
 
-  const seedProfile: CollapseSeedProfile = {
-    seed,
-    droughtPeakTurn: (mode === 'slice_6y' ? 12 : 24) + droughtOffset,
-    droughtEpicenter: epicenterRoll ? 'anatolia' : 'levant',
-    quakeStormTurn: (mode === 'slice_6y' ? 8 : 16) + quakeOffset,
-    tinCollapseTurn: tinBase + tinOffset,
-  };
+  const seedProfile: CollapseSeedProfile = isHistorical
+    ? {
+        seed,
+        droughtPeakTurn: mode === 'slice_6y' ? 16 : 32,
+        droughtEpicenter: 'levant',
+        quakeStormTurn: mode === 'slice_6y' ? 12 : 24,
+        tinCollapseTurn: omens.includes('tin_embargo')
+          ? mode === 'slice_6y'
+            ? 6
+            : 10
+          : mode === 'slice_6y'
+            ? 14
+            : 28,
+      }
+    : {
+        seed,
+        droughtPeakTurn: (mode === 'slice_6y' ? 12 : mode === 'grand_24y' ? 28 : 24) + droughtOffset,
+        droughtEpicenter: epicenterRoll ? 'anatolia' : 'levant',
+        quakeStormTurn: (mode === 'slice_6y' ? 8 : mode === 'grand_24y' ? 20 : 16) + quakeOffset,
+        tinCollapseTurn: tinBase + tinOffset,
+      };
 
   const pillars = {} as Record<PillarId, PillarState>;
   const pillarIds: PillarId[] = ['metallurgy', 'literacy', 'maritime', 'agriculture', 'diplomacy'];
@@ -242,6 +266,9 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
 
   const state: GameState = {
     version: 1,
+    scenarioId: 'bronze_collapse_base',
+    writingScript: 'cuneiform',
+    era: 'bronze_collapse',
     turn: 1,
     maxTurns,
     yearIndex: 1,
@@ -257,6 +284,9 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
 
     stockpile: { ...kingdom.startingStockpile },
     pillars,
+    districts: createInitialDistricts(kingdomId),
+    ministers: createInitialMinisters(kingdomId),
+    rebirthProjectsCompleted: [],
     citadelIntegrity: 92,
     legitimacy: 78,
     scribes: kingdom.startingScribes,
@@ -337,6 +367,18 @@ function applyPillarStabilityDelta(state: GameState, pid: PillarId, delta: numbe
   }
 }
 
+function adjustMinisterLoyalty(state: GameState, pid: PillarId, delta: number): void {
+  const minister = Object.values(state.ministers).find((m) => m.pillarId === pid);
+  if (!minister || minister.status === 'exiled') return;
+  minister.loyalty = clamp(minister.loyalty + delta, 0, 100);
+  minister.status = getMinisterStatusFromLoyalty(minister.loyalty);
+  if (minister.status === 'plotting') {
+    state.turnEventsLog.push(
+      `COURT INTRIGUE: ${minister.name} (${minister.title}) is plotting against the throne!`,
+    );
+  }
+}
+
 function executePillarDowngrade(
   state: GameState,
   pid: PillarId,
@@ -352,6 +394,8 @@ function executePillarDowngrade(
   p.stability = 68;
   p.history.push({ turn: state.turn, fromTier, toTier, cause });
   state.pendingPillarDowngrades = state.pendingPillarDowngrades.filter((id) => id !== pid);
+
+  adjustMinisterLoyalty(state, pid, -24);
 
   // Voluntary dismantling extracts desperate emergency salvage!
   if (voluntary) {
@@ -529,35 +573,45 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
     };
   }
 
-  // 3. Low-Legitimacy Domestic Conspiracy / Strike
-  if (state.legitimacy <= 38 && state.turn >= 4) {
-    return {
-      id: `crisis-unrest-${state.turn}`,
-      kind: 'palace_conspiracy',
-      title: 'Whispers in the Courtyard',
-      description:
-        'Starving dockworkers and disillusioned nobles question your mandate as trade falters. Armed factions gather outside the throne room.',
-      targetNode: state.homeNode,
-      severity: 50,
-      stances: [
-        {
-          id: 'silver_amnesty',
-          label: 'Distribute Royal Silver & Grain Dole',
-          requirementText: '50 Silver & 50 Grain',
-          available: state.stockpile.silver >= 50 && state.stockpile.grain >= 50,
-          lockedReason: 'Requires 50 Silver and 50 Grain',
-          riskLabel: 'Low Risk',
-          summary: 'Restore +22 Legitimacy and calm the courtyard.',
-        },
-        {
-          id: 'martial_purge',
-          label: 'Suppress Conspirators With Chariots',
-          available: true,
-          riskLabel: 'High Risk',
-          summary: 'Hold order (+10 Legitimacy) at cost of -12 Citadel Integrity and -16 Literacy Stability.',
-        },
-      ],
-    };
+  // 3. Plotting Minister / Low-Legitimacy Domestic Conspiracy (probabilistic, no per-turn spam)
+  const plottingMinister = Object.values(state.ministers).find((m) => m.status === 'plotting');
+  if ((state.legitimacy <= 38 || Boolean(plottingMinister)) && state.turn >= 4) {
+    const [plotHit, nextPlotPrng] = chance(state.prng, plottingMinister ? 0.32 : 0.22);
+    state.prng = nextPlotPrng;
+    if (plotHit) {
+      const title = plottingMinister
+        ? `Conspiracy of ${plottingMinister.name}`
+        : 'Whispers in the Courtyard';
+      const description = plottingMinister
+        ? `${plottingMinister.name}, your disaffected ${plottingMinister.title}, has been caught meeting armed factions and foreign envoys outside the throne room. Act before the court splits in two.`
+        : 'Starving dockworkers and disillusioned nobles question your mandate as trade falters. Armed factions gather outside the throne room.';
+      return {
+        id: `crisis-unrest-${state.turn}`,
+        kind: 'palace_conspiracy',
+        title,
+        description,
+        targetNode: state.homeNode,
+        severity: 50,
+        stances: [
+          {
+            id: 'silver_amnesty',
+            label: 'Distribute Royal Silver & Grain Dole',
+            requirementText: '50 Silver & 50 Grain',
+            available: state.stockpile.silver >= 50 && state.stockpile.grain >= 50,
+            lockedReason: 'Requires 50 Silver and 50 Grain',
+            riskLabel: 'Low Risk',
+            summary: 'Restore +22 Legitimacy and calm the courtyard (+24 loyalty to plotting minister).',
+          },
+          {
+            id: 'martial_purge',
+            label: 'Suppress Conspirators With Chariots',
+            available: true,
+            riskLabel: 'High Risk',
+            summary: 'Hold order (+10 Legitimacy, exiles plotting minister) at cost of -12 Citadel Integrity and -16 Literacy Stability.',
+          },
+        ],
+      };
+    }
   }
 
   return null;
@@ -855,7 +909,8 @@ function advanceSeasonAndDominoes(state: GameState): void {
     );
   }
 
-  const paceMult = state.mode === 'slice_6y' ? 1.75 : 1.0;
+  const paceMult =
+    state.mode === 'slice_6y' ? 1.75 : state.mode === 'grand_24y' ? 0.62 : 1.0;
   for (const node of Object.values(state.nodes)) {
     if (node.isPlayer || node.status === 'fallen') continue;
     let drain = (2.2 + state.globalCollapseIndex * 0.055) * paceMult;
@@ -893,7 +948,13 @@ function advanceSeasonAndDominoes(state: GameState): void {
       // Dynamic Living Sea Peoples: Fallen neighbor spawns a real migrant armada/ox-cart wave!
       const [group, pG] = pick(state.prng, SEA_GROUPS);
       state.prng = pG;
-      const strength = clamp(32 + Math.round(state.globalCollapseIndex * 0.45), 32, 78);
+      const historicalBonus =
+        state.omens.includes('historical_ugarit') && node.id === 'hattusa' ? 14 : 0;
+      const strength = clamp(
+        32 + Math.round(state.globalCollapseIndex * 0.45) + historicalBonus,
+        32,
+        88,
+      );
       state.seaPeoplesWaves.push({
         id: `wave-fall-${state.turn}-${node.id}`,
         group,
@@ -913,15 +974,30 @@ function advanceSeasonAndDominoes(state: GameState): void {
   }
 
   // Periodic Sea Peoples escalation even before neighbors fall
-  const raidInterval = state.mode === 'slice_6y' ? 4 : 6;
+  const raidInterval =
+    state.era === 'iron_rebirth'
+      ? 9
+      : state.mode === 'slice_6y'
+        ? 4
+        : state.mode === 'grand_24y'
+          ? 7
+          : 6;
   const hasUpcomingWave = state.seaPeoplesWaves.some((w) => w.targetNode === state.homeNode);
   if (!hasUpcomingWave && state.turn % raidInterval === 0 && state.turn < state.maxTurns - 1) {
     const [group, pG] = pick(state.prng, SEA_GROUPS);
     state.prng = pG;
+    const strength =
+      state.era === 'iron_rebirth'
+        ? clamp(42 + Math.round((state.turn - 48) * 0.4), 42, 64)
+        : clamp(
+            26 + Math.round(state.turn * (state.mode === 'slice_6y' ? 1.9 : state.mode === 'grand_24y' ? 0.65 : 1.0)),
+            28,
+            76,
+          );
     state.seaPeoplesWaves.push({
       id: `wave-sea-${state.turn}`,
       group,
-      strength: clamp(26 + Math.round(state.turn * (state.mode === 'slice_6y' ? 1.9 : 1.0)), 28, 76),
+      strength,
       targetNode: state.homeNode,
       arrivesOnTurn: state.turn + 2,
       origin: 'Eastern Mediterranean',
@@ -935,12 +1011,10 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.globalCollapseIndex = clamp(state.globalCollapseIndex + 4, 0, 100);
   }
 
-  // Global collapse rises naturally with time
-  state.globalCollapseIndex = clamp(
-    state.globalCollapseIndex + (state.mode === 'slice_6y' ? 3 : 2),
-    0,
-    100,
-  );
+  // Global collapse rises naturally with time (and plateaus during Iron Rebirth)
+  const collapseStep =
+    state.era === 'iron_rebirth' ? 0 : state.mode === 'slice_6y' ? 3 : state.mode === 'grand_24y' ? 1 : 2;
+  state.globalCollapseIndex = clamp(state.globalCollapseIndex + collapseStep, 0, 100);
 
   // Subtle historical check: auto-collapse any remaining 0-stability pillars before next turn
   for (const pid of [...state.pendingPillarDowngrades]) {
@@ -986,6 +1060,21 @@ function advanceSeasonAndDominoes(state: GameState): void {
   state.phase = 'kiln_desk';
   state.activeCrisis = null;
   state.signedDecreesThisTurn = [];
+
+  // Act IV Iron Rebirth transition in 24-Year Grand Collapse mode!
+  if (state.mode === 'grand_24y' && state.turn === 49 && state.era === 'bronze_collapse') {
+    state.era = 'iron_rebirth';
+    state.globalCollapseIndex = Math.max(40, state.globalCollapseIndex - 10);
+    state.turnEventsLog.push(
+      'ACT IV: THE IRON REBIRTH — You endured the 12-Year Collapse! Upward Rebirth Projects are now unlocked.',
+    );
+    recordTablet(
+      state,
+      'Threshold of the Iron Age — Act IV Begins',
+      'Twelve winters of ash lie behind us. Now the remnant turns from destruction to the long work of rebuilding.',
+      'pivot',
+    );
+  }
   state.allocations = {
     ...defaultAllocations(),
     granaryRation: state.allocations.granaryRation,
@@ -1163,6 +1252,147 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
     case 'TOGGLE_EXODUS_ARK': {
       if (state.phase !== 'relief_map') return prevState;
       state.allocations.buildExodusArk = action.enabled && state.exodusArks < 4;
+      return state;
+    }
+
+    case 'FORTIFY_DISTRICT': {
+      if (state.phase !== 'relief_map') return prevState;
+      const dist = state.districts[action.districtId];
+      if (!dist || dist.status === 'fortified' || dist.status === 'cannibalized' || dist.status === 'ruined') {
+        return prevState;
+      }
+      if (
+        state.stockpile.timber < DISTRICT_FORTIFY_COST.timber ||
+        state.stockpile.silver < DISTRICT_FORTIFY_COST.silver
+      ) {
+        return prevState;
+      }
+      state.stockpile.timber -= DISTRICT_FORTIFY_COST.timber;
+      state.stockpile.silver -= DISTRICT_FORTIFY_COST.silver;
+      dist.status = 'fortified';
+      applyPillarStabilityDelta(state, dist.pillarId, 10);
+      adjustMinisterLoyalty(state, dist.pillarId, 8);
+      state.turnEventsLog.push(`Fortified ${dist.name} (-${DISTRICT_FORTIFY_COST.timber} Timber, -${DISTRICT_FORTIFY_COST.silver} Silver).`);
+      return state;
+    }
+
+    case 'CANNIBALIZE_DISTRICT': {
+      if (state.phase !== 'palace_decrees') return prevState;
+      const dist = state.districts[action.districtId];
+      if (!dist || dist.status === 'cannibalized' || dist.status === 'ruined') {
+        return prevState;
+      }
+      dist.status = 'cannibalized';
+      switch (dist.id) {
+        case 'foundry_quarter':
+          state.stockpile.bronze += 28;
+          break;
+        case 'house_of_tablets':
+          state.citadelIntegrity = clamp(state.citadelIntegrity + 22, 0, 100);
+          state.stockpile.timber += 20;
+          applyPillarStabilityDelta(state, 'literacy', -25);
+          break;
+        case 'harbor_quay':
+          state.stockpile.timber += 75;
+          state.stockpile.silver += 60;
+          break;
+        case 'royal_terraces':
+          state.stockpile.grain += 150;
+          break;
+        case 'envoy_hall':
+          state.stockpile.silver += 140;
+          break;
+      }
+      adjustMinisterLoyalty(state, dist.pillarId, -28);
+      recordTablet(
+        state,
+        `Cannibalized ${dist.name}`,
+        `By urgent seal, we stripped timber and bronze from the ${dist.name} to endure another season.`,
+        'collapse',
+      );
+      state.turnEventsLog.push(`Cannibalized ${dist.name} for emergency salvage!`);
+      return state;
+    }
+
+    case 'GRANT_MINISTER_FAVOR': {
+      if (state.phase !== 'relief_map' && state.phase !== 'palace_decrees') return prevState;
+      const minister = state.ministers[action.ministerId];
+      if (!minister || minister.status === 'exiled') return prevState;
+      if (state.stockpile.silver < MINISTER_FAVOR_COST_SILVER) return prevState;
+      state.stockpile.silver -= MINISTER_FAVOR_COST_SILVER;
+      minister.loyalty = clamp(minister.loyalty + 24, 0, 100);
+      minister.status = getMinisterStatusFromLoyalty(minister.loyalty);
+      state.turnEventsLog.push(
+        `Granted royal favor to ${minister.name} (${minister.title}) -> ${minister.loyalty}% loyalty.`,
+      );
+      return state;
+    }
+
+    case 'EXILE_MINISTER': {
+      if (state.phase !== 'relief_map' && state.phase !== 'palace_decrees') return prevState;
+      const minister = state.ministers[action.ministerId];
+      if (!minister || minister.status === 'exiled') return prevState;
+      minister.status = 'exiled';
+      minister.loyalty = 0;
+      state.legitimacy = clamp(state.legitimacy - 10, 0, 100);
+      recordTablet(
+        state,
+        `Exile of ${minister.name}`,
+        `Fearing treason in the inner court, we drove ${minister.name} beyond the landward gate.`,
+        'decree',
+      );
+      state.turnEventsLog.push(`Exiled ${minister.name} (${minister.title}) from the Royal Court.`);
+      return state;
+    }
+
+    case 'ENACT_REBIRTH_PROJECT': {
+      if (state.phase !== 'palace_decrees' || state.era !== 'iron_rebirth') return prevState;
+      if (state.rebirthProjectsCompleted.includes(action.projectId)) return prevState;
+      const spec = REBIRTH_PROJECTS.find((p) => p.id === action.projectId);
+      if (!spec) return prevState;
+      if (spec.requiresIron && state.ironStage === 'none') return prevState;
+      if (state.stockpile.silver < spec.costSilver || state.stockpile.timber < spec.costTimber) {
+        return prevState;
+      }
+
+      state.stockpile.silver -= spec.costSilver;
+      state.stockpile.timber -= spec.costTimber;
+      state.rebirthProjectsCompleted.push(spec.id);
+
+      if (spec.id === 'alphabet_revival') {
+        if (state.pillars.literacy.tier < 3) {
+          state.pillars.literacy.tier = (state.pillars.literacy.tier + 1) as PillarTier;
+        }
+        state.pillars.literacy.stability = clamp(state.pillars.literacy.stability + 25, 0, 100);
+        state.writingScript = 'phoenician';
+      } else if (spec.id === 'iron_trade_league') {
+        const snapped = Object.values(state.routes).find(
+          (r) =>
+            r.status === 'snapped' &&
+            (r.from === state.homeNode || r.to === state.homeNode),
+        );
+        if (snapped) {
+          snapped.status = 'active';
+          const partnerId = getRoutePartnerNode(snapped, state.homeNode);
+          if (partnerId && state.nodes[partnerId].status !== 'fallen') {
+            state.nodes[partnerId].stability = clamp(state.nodes[partnerId].stability + 20, 0, 100);
+          }
+        } else if (state.pillars.maritime.tier < 3) {
+          state.pillars.maritime.tier = (state.pillars.maritime.tier + 1) as PillarTier;
+        }
+      } else if (spec.id === 'citadel_renaissance') {
+        state.citadelIntegrity = clamp(state.citadelIntegrity + 25, 0, 100);
+        state.legitimacy = clamp(state.legitimacy + 18, 0, 100);
+        const damaged = (Object.keys(state.districts) as DistrictId[]).find(
+          (id) => state.districts[id].status === 'cannibalized' || state.districts[id].status === 'ruined',
+        );
+        if (damaged) {
+          state.districts[damaged].status = 'intact';
+        }
+      }
+
+      recordTablet(state, spec.title, spec.archiveQuote, 'pivot');
+      state.turnEventsLog.push(`IRON REBIRTH COMPLETED: ${spec.title}!`);
       return state;
     }
 
@@ -1375,16 +1605,29 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           crisis.outcomeText = 'Workers rescued +45 Grain from fallen jars before fires spread (-14 Walls, -14 Literacy).';
         }
       } else if (crisis.kind === 'palace_conspiracy') {
+        const plotter = Object.values(state.ministers).find((m) => m.status === 'plotting');
         if (stance.id === 'silver_amnesty') {
           state.stockpile.silver = Math.max(0, state.stockpile.silver - 50);
           state.stockpile.grain = Math.max(0, state.stockpile.grain - 50);
           state.legitimacy = clamp(state.legitimacy + 22, 0, 100);
-          crisis.outcomeText = 'Emergency silver and barley quieted the courtyard (+22 Legitimacy).';
+          if (plotter) {
+            plotter.loyalty = clamp(plotter.loyalty + 24, 0, 100);
+            plotter.status = getMinisterStatusFromLoyalty(plotter.loyalty);
+            crisis.outcomeText = `Emergency silver and barley quieted the courtyard (+22 Legitimacy); ${plotter.name} stood down (+24 loyalty).`;
+          } else {
+            crisis.outcomeText = 'Emergency silver and barley quieted the courtyard (+22 Legitimacy).';
+          }
         } else {
           state.legitimacy = clamp(state.legitimacy + 10, 0, 100);
           state.citadelIntegrity = clamp(state.citadelIntegrity - 12, 0, 100);
           applyPillarStabilityDelta(state, 'literacy', -16);
-          crisis.outcomeText = 'Chariots cleared the courtyard in blood (+10 Legitimacy, -12 Walls, -16 Literacy).';
+          if (plotter) {
+            plotter.status = 'exiled';
+            plotter.loyalty = 0;
+            crisis.outcomeText = `Chariots cleared the courtyard in blood and exiled ${plotter.name} (+10 Legitimacy, -12 Walls, -16 Literacy).`;
+          } else {
+            crisis.outcomeText = 'Chariots cleared the courtyard in blood (+10 Legitimacy, -12 Walls, -16 Literacy).';
+          }
         }
       }
 

@@ -4,5 +4,6 @@ export * from './data/world.js';
 export * from './data/decrees.js';
 export * from './data/dispatches.js';
 export * from './forecast.js';
+export * from './scenarios.js';
 export * from './epilogue.js';
 export * from './engine.js';

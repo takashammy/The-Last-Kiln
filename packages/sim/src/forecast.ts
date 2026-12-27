@@ -24,8 +24,9 @@ export const WALL_REPAIR_GAIN = 18;
 
 export function getIronResearchCost(state: GameState): { timber: number; silver: number; pipsGain: number } {
   const timberBase = state.kingdomId === 'hattusa' ? 30 : 40;
+  const foundryDiscount = state.districts?.foundry_quarter?.status === 'fortified' ? 6 : 0;
   return {
-    timber: timberBase,
+    timber: Math.max(18, timberBase - foundryDiscount),
     silver: 20,
     pipsGain: state.mode === 'slice_6y' ? 2 : 1,
   };
@@ -41,7 +42,7 @@ export function getExodusArkCost(state: GameState): { timber: number; silver: nu
 export function getDroughtSeverity(state: GameState): number {
   const { droughtPeakTurn } = state.seedProfile;
   const dist = Math.abs(state.turn - droughtPeakTurn);
-  const spread = state.mode === 'slice_6y' ? 8 : 16;
+  const spread = state.mode === 'slice_6y' ? 8 : state.mode === 'grand_24y' ? 22 : 16;
   const bell = Math.max(0, 1 - dist / spread);
   // 0.15 baseline mild dryness up to 0.65 peak mega-drought
   let severity = 0.12 + bell * 0.52;
@@ -113,6 +114,8 @@ export function getEffectiveRoutePiracy(state: GameState, route: TradeRouteState
     if (state.season === 'winter') risk += 0.25;
     if (state.pillars.maritime.tier === 3) risk += 0.14;
     if (state.pillars.maritime.tier === 2) risk += 0.26;
+    if (state.districts?.harbor_quay?.status === 'fortified') risk -= 0.08;
+    if (state.ministers?.admiral?.status === 'loyal') risk -= 0.06;
   }
   if (route.status === 'strained') risk += 0.12;
   risk -= route.escortAssigned * 0.22;
@@ -221,13 +224,21 @@ export function computeTurnForecast(state: GameState): TurnForecast {
     state.pillars.diplomacy.tier >= 2
       ? activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11)
       : 0;
-  delta.silver += tariffIncome;
+  const envoyBonus = state.districts?.envoy_hall?.status === 'fortified' ? 12 : 0;
+  delta.silver += tariffIncome + envoyBonus;
 
   // 2. Harvest season grain yield
   if (state.season === 'harvest') {
     const drought = getDroughtSeverity(state);
     const agMult = getAgricultureYieldMultiplier(state.pillars.agriculture.tier);
-    const yieldAmount = Math.round(kingdom.baseHarvestGrain * agMult * (1 - drought));
+    const terraceStatus = state.districts?.royal_terraces?.status;
+    const terraceMult =
+      terraceStatus === 'fortified'
+        ? 1.18
+        : terraceStatus === 'cannibalized' || terraceStatus === 'ruined'
+          ? 0.8
+          : 1.0;
+    const yieldAmount = Math.round(kingdom.baseHarvestGrain * agMult * (1 - drought) * terraceMult);
     delta.grain += yieldAmount;
   }
 
@@ -241,7 +252,8 @@ export function computeTurnForecast(state: GameState): TurnForecast {
       : state.allocations.granaryRation === 'tight'
         ? 0.72
         : 0.45;
-  const grainUpkeep = Math.round(kingdom.basePopulationGrainUpkeep * rationMult);
+  const stewardMult = state.ministers?.steward?.status === 'loyal' ? 0.9 : 1.0;
+  const grainUpkeep = Math.round(kingdom.basePopulationGrainUpkeep * rationMult * stewardMult);
   delta.grain -= grainUpkeep;
 
   // 5. Scribal Archive funding
@@ -258,15 +270,19 @@ export function computeTurnForecast(state: GameState): TurnForecast {
 
   // 6. Foundry Bronze / Scrap smelting
   const batches = Math.max(0, state.allocations.bronzeBatches);
+  const bronzeTimberPerBatch =
+    state.districts?.foundry_quarter?.status === 'fortified'
+      ? Math.max(1, BRONZE_BATCH_TIMBER - 1)
+      : BRONZE_BATCH_TIMBER;
   if (batches > 0) {
     if (state.allocations.useScrapSmelting && state.pillars.metallurgy.tier <= 2) {
       delta.copper -= batches * SCRAP_BATCH_COPPER;
-      delta.timber -= batches * SCRAP_BATCH_TIMBER;
+      delta.timber -= batches * Math.max(1, SCRAP_BATCH_TIMBER - (state.districts?.foundry_quarter?.status === 'fortified' ? 1 : 0));
       delta.bronze += batches * SCRAP_BATCH_OUTPUT;
     } else {
       delta.copper -= batches * BRONZE_BATCH_COPPER;
       delta.tin -= batches * BRONZE_BATCH_TIN;
-      delta.timber -= batches * BRONZE_BATCH_TIMBER;
+      delta.timber -= batches * bronzeTimberPerBatch;
       delta.bronze += batches * BRONZE_BATCH_OUTPUT;
     }
   }
@@ -347,9 +363,11 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   const egyptBonus = state.kingdomId === 'egypt' ? 1.2 : 1.0;
   const wallFactor = 0.55 + (state.citadelIntegrity / 100) * 0.45;
   const federateBonus = state.settledFederates * 12;
+  const marshalBonus = state.ministers?.marshal?.status === 'loyal' ? 10 : 0;
   const homeDefensePower = Math.round(
     ((galleysHome * 12 + chariotsHome * 15 + Math.max(0, projected.bronze) * 0.45) * combatMult +
-      federateBonus) *
+      federateBonus +
+      marshalBonus) *
       wallFactor *
       egyptBonus,
   );

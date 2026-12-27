@@ -3,6 +3,7 @@ import {
   computeTurnForecast,
   createInitialState,
   getSuggestedRouteOrders,
+  REBIRTH_PROJECTS,
   type CampaignMode,
   type GameState,
   type KingdomId,
@@ -106,6 +107,20 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
     for (const pid of [...s.pendingPillarDowngrades]) {
       s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: pid, voluntary: false });
     }
+    const plotting = Object.values(s.ministers).find((m) => m.status === 'plotting');
+    if (plotting && s.stockpile.silver >= 65) {
+      s = applyAction(s, { type: 'GRANT_MINISTER_FAVOR', ministerId: plotting.id });
+    }
+    if (s.era === 'iron_rebirth') {
+      for (const proj of REBIRTH_PROJECTS) {
+        if (s.rebirthProjectsCompleted.includes(proj.id)) continue;
+        if (proj.requiresIron && s.ironStage === 'none') continue;
+        if (s.stockpile.silver >= proj.costSilver && s.stockpile.timber >= proj.costTimber) {
+          s = applyAction(s, { type: 'ENACT_REBIRTH_PROJECT', projectId: proj.id });
+          break;
+        }
+      }
+    }
     s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
   }
 
@@ -158,7 +173,7 @@ function simulateBatch(
       seed: `MC-${kingdomId.toUpperCase()}-${bot}-${i}`,
     });
     let guard = 0;
-    while (s.phase !== 'epilogue' && guard < 80) {
+    while (s.phase !== 'epilogue' && guard < 130) {
       s = runBotTurn(s, bot);
       guard += 1;
     }
@@ -177,7 +192,7 @@ function simulateBatch(
   const avgLit = (totalLiteracyTier / runs).toFixed(2);
 
   console.log(
-    `${kingdomId.padEnd(9)} | ${mode.padEnd(8)} | ${bot.padEnd(10)} | Surv: ${survivalRate.padStart(5)}% | AvgT: ${avgTurns.padStart(4)} | LitT: ${avgLit} | ` +
+    `${kingdomId.padEnd(9)} | ${mode.padEnd(9)} | ${bot.padEnd(10)} | Surv: ${survivalRate.padStart(5)}% | AvgT: ${avgTurns.padStart(4)} | LitT: ${avgLit} | ` +
       `Iron:${endings.iron_dawn} Hol:${endings.hollow_fortress} New:${endings.new_peoples} Exo:${endings.exodus_fleet} Fall:${endings.kiln_baked_silence} | Locks:${softLocks}`,
   );
 }
@@ -185,7 +200,7 @@ function simulateBatch(
 const RUNS = Number(process.argv[2] ?? 150);
 const t0 = performance.now();
 console.log(`\nTHE LAST KILN — Headless Monte Carlo Balance Telemetry (${RUNS} seeds per cell)`);
-console.log('-------------------------------------------------------------------------------------------------------------');
+console.log('--------------------------------------------------------------------------------------------------------------');
 const kingdoms: KingdomId[] = ['ugarit', 'hattusa', 'egypt', 'alashiya'];
 const bots: BotArchetype[] = ['novice', 'iron_pivot', 'federator', 'exodus'];
 
@@ -194,9 +209,13 @@ for (const k of kingdoms) {
     simulateBatch(k, 'slice_6y', b, RUNS);
   }
 }
-console.log('-------------------------------------------------------------------------------------------------------------');
+console.log('--------------------------------------------------------------------------------------------------------------');
 for (const k of kingdoms) {
-  simulateBatch(k, 'full_12y', 'iron_pivot', Math.max(50, Math.floor(RUNS / 2)));
+  simulateBatch(k, 'full_12y', 'iron_pivot', Math.max(30, Math.floor(RUNS / 2)));
+}
+console.log('--------------------------------------------------------------------------------------------------------------');
+for (const k of kingdoms) {
+  simulateBatch(k, 'grand_24y', 'iron_pivot', Math.max(20, Math.floor(RUNS / 3)));
 }
 const dt = ((performance.now() - t0) / 1000).toFixed(2);
 console.log(`Completed in ${dt}s with headless Node.js simulation engine.\n`);

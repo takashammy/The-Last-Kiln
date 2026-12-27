@@ -67,6 +67,8 @@ export function App() {
       className="desk-shell"
       data-literacy-tier={literacyTier}
       data-archivist-clarity={archivistClarity}
+      data-writing-script={game.writingScript}
+      data-era={game.era}
     >
       <a href="#main-stage" className="visually-hidden">
         Skip to active palace desk stage

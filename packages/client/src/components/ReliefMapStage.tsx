@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   BRONZE_BATCH_COPPER,
   BRONZE_BATCH_OUTPUT,
@@ -18,6 +19,7 @@ import {
   type TradeRouteId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
 export function ReliefMapStage() {
@@ -25,8 +27,10 @@ export function ReliefMapStage() {
   const selectedRouteId = useGameStore((s) => s.selectedRouteId);
   const setSelectedRoute = useGameStore((s) => s.setSelectedRoute);
   const dispatch = useGameStore((s) => s.dispatch);
+  const [subTab, setSubTab] = useState<'map' | 'court'>('map');
 
   const forecast = computeTurnForecast(game);
+  const hasPlotting = Object.values(game.ministers).some((m) => m.status === 'plotting');
   const playerRoutes = Object.values(game.routes).filter((r) =>
     getRoutePartnerNode(r, game.homeNode) !== null,
   );
@@ -46,11 +50,39 @@ export function ReliefMapStage() {
 
   return (
     <section aria-label="Phase 2: The Relief Map — Supply Chain, Alloy Crucible & Domestic Triage">
-      <ReliefMapCanvas interactive={true} />
+      <div className="subtab-bar" role="tablist" aria-label="Phase 2 Views">
+        <button
+          type="button"
+          id="btn-p2-tab-map"
+          role="tab"
+          aria-selected={subTab === 'map'}
+          className="subtab-btn"
+          onClick={() => setSubTab('map')}
+        >
+          Relief Map & Alloy Foundry
+        </button>
+        <button
+          type="button"
+          id="btn-p2-tab-court"
+          role="tab"
+          aria-selected={subTab === 'court'}
+          className="subtab-btn"
+          onClick={() => setSubTab('court')}
+        >
+          Royal Court & Citadel Districts
+          {hasPlotting && <span className="alert-dot" aria-label="Minister plotting" />}
+        </button>
+      </div>
 
-      <div className="triage-grid">
-        {/* 1. Selected Trade Route Dispatch Dial & Escorts */}
-        <div className="panel-surface triage-box">
+      {subTab === 'court' ? (
+        <CourtAndDistrictsPanel mode="map" />
+      ) : (
+        <>
+          <ReliefMapCanvas interactive={true} />
+
+          <div className="triage-grid">
+            {/* 1. Selected Trade Route Dispatch Dial & Escorts */}
+            <div className="panel-surface triage-box">
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <h2 className="panel-title">Trade Artery & Escorts</h2>
             <select
@@ -356,7 +388,9 @@ export function ReliefMapStage() {
             </button>
           </div>
         </div>
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -500,3 +500,24 @@ Before we write the first line of code in `takashammy/The-Last-Kiln`, let's lock
 2. **Frontend Stack Lock-In:** Confirm **React 19 + TypeScript + Vite + Zustand + pnpm monorepo** (paired with SVG + Canvas 2D shaders and Tauri v2 later), or would you prefer **Svelte 5**? *(Studio Recommendation: React 19 + Vite + Zustand.)*
 3. **Campaign Length & Speed Options:** Should we include a **Standard 12-Year Campaign (48 turns, ~60 min)** plus a **Quick Collapse Mode (6-Year / 24-turn accelerated arc, ~25 min)** for rapid web demo/playtesting? *(Studio Recommendation: Yes—build the 24-turn Ugarit slice first for Phase 2, which also doubles as a killer free Steam Next Fest / itch.io demo!)*
 4. **Save this Plan to the Repo:** Would you like me to commit this Master Plan into [`/home/antigravity/takashammy/The-Last-Kiln/docs/MASTER_DESIGN_PLAN.md`](file:///home/antigravity/takashammy/The-Last-Kiln/docs/MASTER_DESIGN_PLAN.md) and immediately begin scaffolding **Phase 1**?
+
+---
+
+## 11. Dual-Horizon Grand Campaign & DLC-Ready Architecture (Phase 3 Update)
+
+To deliver both **tight replayable crisis runs** and **multi-hour grand strategy campaigns**—while keeping the engine cleanly extensible for future expansions—Base Game Phase 3 introduces:
+
+1. **Three Campaign Horizons:**
+   - **6-Year Accelerated Slice** (`24 turns`, ~20 min demo / rapid playtest).
+   - **12-Year Collapse** (`48 turns`, ~60 min signature crisis arc).
+   - **24-Year Grand Collapse & Rebirth** (`96 turns`, 3–5 hrs): Adds **Act IV: Iron Rebirth** starting on Turn 49 (`era: 'iron_rebirth'`), letting surviving players invert the Reverse Tech Tree with upward Iron Age projects (*Alphabet Revival*, *Iron Trade League*, *Citadel Renaissance*).
+2. **Citadel Districts (5 Buildable / Cannibalizable Quarters):**
+   - *Foundry Quarter*, *House of Tablets*, *Harbor Quay*, *Royal Terraces*, and *Envoy Hall*. Players fortify them in Phase 2 for passive bonuses or cannibalize them in Phase 3 for desperate one-time salvage.
+3. **5-Minister Living Royal Court:**
+   - Culturally authentic advisors per kingdom (*Chief Archivist, Harbor Admiral, Master Foundryman, Granary Steward, Chariot Marshal*) tied directly to the 5 Pillars. Dismantling a Pillar or cannibalizing a District erodes its Minister's loyalty (`loyal → disgruntled → plotting`), elevating Palace Conspiracy crisis odds unless granted favor or exiled.
+4. **Historical Ugarit (Ironman) Omen:**
+   - Pins catastrophe timings (Mega-Drought, Earthquake Storm, Tin Severance) to a fixed historical schedule and escalates late-game Sea Peoples pressure if Hattusa falls.
+5. **DLC-Ready `ScenarioPack` & `ChronicleSnapshot` Contracts:**
+   - Full expansion roadmap documented in [`docs/DLC_AND_EXPANSION_ROADMAP.md`](./DLC_AND_EXPANSION_ROADMAP.md).
+   - Every completed campaign exports a portable **`ChronicleSnapshot` JSON** ready to seed post-collapse sequel expansions (such as *The Phoenician Dawn*), and `.desk-shell` exposes `data-writing-script` & `data-era` theming hooks for future DLC scripts (`linear_b`, `hieratic`, `phoenician`, `nomad_tallies`).
+

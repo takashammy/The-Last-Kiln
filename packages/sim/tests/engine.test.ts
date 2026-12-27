@@ -4,8 +4,10 @@ import {
   computeTurnForecast,
   createInitialState,
   DISPATCH_TEMPLATES,
+  exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
+  SCENARIO_REGISTRY,
   type GameAction,
   type GameState,
 } from '../src/index.js';
@@ -219,5 +221,96 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(s.epilogue).not.toBeNull();
     expect(s.firedTablets.length).toBeGreaterThan(5);
     expect(s.epilogue!.tablets.length).toBeGreaterThan(0);
+  });
+
+  it('exposes DLC-ready SCENARIO_REGISTRY and exports a valid ChronicleSnapshot JSON', () => {
+    expect(SCENARIO_REGISTRY.length).toBe(5);
+    expect(SCENARIO_REGISTRY.filter((p) => p.available).map((p) => p.id)).toEqual([
+      'bronze_collapse_base',
+    ]);
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-1184-SN1' });
+    s.exodusArks = 4;
+    s = applyAction(s, { type: 'LAUNCH_EXODUS_EVACUATION' });
+    const snap = exportChronicleSnapshot(s);
+    expect(snap.version).toBe(1);
+    expect(snap.sourceScenario).toBe('bronze_collapse_base');
+    expect(snap.endingId).toBe('exodus_fleet');
+    expect(snap.survivingRoutes.length).toBeGreaterThan(0);
+  });
+
+  it('fortifies and cannibalizes Citadel Districts and shifts Minister loyalty to plotting', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'full_12y', seed: 'KILN-1187-CT2' });
+    for (const d of s.activeDispatches) {
+      s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+    const silverBefore = s.stockpile.silver;
+    s = applyAction(s, { type: 'FORTIFY_DISTRICT', districtId: 'foundry_quarter' });
+    expect(s.districts.foundry_quarter.status).toBe('fortified');
+    expect(s.stockpile.silver).toBe(silverBefore - 40);
+
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+    // Dismantle Metallurgy pillar (-24 loyalty) AND cannibalize Foundry Quarter (-28 loyalty) -> plotting!
+    s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: 'metallurgy', voluntary: true });
+    s = applyAction(s, { type: 'CANNIBALIZE_DISTRICT', districtId: 'foundry_quarter' });
+    expect(s.districts.foundry_quarter.status).toBe('cannibalized');
+    expect(s.ministers.foundryman.status).toBe('plotting');
+
+    // Grant favor lifts loyalty back up
+    s.stockpile.silver = 200;
+    s = applyAction(s, { type: 'GRANT_MINISTER_FAVOR', ministerId: 'foundryman' });
+    expect(s.ministers.foundryman.status).toBe('disgruntled');
+
+    // Exiling a minister removes them cleanly
+    s = applyAction(s, { type: 'EXILE_MINISTER', ministerId: 'foundryman' });
+    expect(s.ministers.foundryman.status).toBe('exiled');
+  });
+
+  it('supports grand_24y Act IV Iron Rebirth transition and upward Alphabet Revival', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'grand_24y', seed: 'KILN-1183-GR3' });
+    expect(s.maxTurns).toBe(96);
+    expect(s.era).toBe('bronze_collapse');
+
+    // Fast-forward to Turn 48 Reckoning and fire kiln into Turn 49 (Act IV)
+    s.turn = 48;
+    s.phase = 'seasons_reckoning';
+    s.activeCrisis = null;
+    s.stockpile.grain = 500;
+    s.stockpile.silver = 400;
+    s.stockpile.timber = 200;
+    s.pillars.literacy.tier = 2;
+    s = applyAction(s, { type: 'FIRE_KILN' });
+
+    expect(s.turn).toBe(49);
+    expect(s.era).toBe('iron_rebirth');
+
+    for (const d of s.activeDispatches) {
+      s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+    s = applyAction(s, { type: 'ENACT_REBIRTH_PROJECT', projectId: 'alphabet_revival' });
+    expect(s.pillars.literacy.tier).toBe(3);
+    expect(s.writingScript).toBe('phoenician');
+    expect(s.rebirthProjectsCompleted).toContain('alphabet_revival');
+  });
+
+  it('pins deterministic catastrophe schedule with the historical_ugarit Ironman Omen', () => {
+    const a = createInitialState({
+      kingdomId: 'ugarit',
+      mode: 'full_12y',
+      seed: 'SEED-ALPHA',
+      omens: ['historical_ugarit'],
+    });
+    const b = createInitialState({
+      kingdomId: 'ugarit',
+      mode: 'full_12y',
+      seed: 'SEED-OMEGA',
+      omens: ['historical_ugarit'],
+    });
+    expect(a.seedProfile.droughtPeakTurn).toBe(b.seedProfile.droughtPeakTurn);
+    expect(a.seedProfile.quakeStormTurn).toBe(b.seedProfile.quakeStormTurn);
+    expect(a.seedProfile.tinCollapseTurn).toBe(b.seedProfile.tinCollapseTurn);
+    expect(a.seedProfile.droughtEpicenter).toBe('levant');
   });
 });

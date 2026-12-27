@@ -6,6 +6,7 @@ import {
   type ResourceId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
+import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
 
 const HOLD_DURATION_MS = 460;
 
@@ -103,13 +104,44 @@ export function PalaceDecreesStage() {
   const dispatch = useGameStore((s) => s.dispatch);
   const openDismantleModal = useGameStore((s) => s.openDismantleModal);
   const [fastSealMode, setFastSealMode] = useState(false);
+  const [subTab, setSubTab] = useState<'decrees' | 'court'>('decrees');
 
   const forecast = computeTurnForecast(game);
+  const hasPlotting = Object.values(game.ministers).some((m) => m.status === 'plotting');
+  const isRebirth = game.era === 'iron_rebirth';
 
   return (
     <section aria-label="Phase 3: Palace Decrees & Reverse-Tech Triage" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {/* Projected Shortfalls & Forced Pillar Collapses */}
-      {(forecast.warnings.length > 0 || game.pendingPillarDowngrades.length > 0) && (
+      <div className="subtab-bar" role="tablist" aria-label="Phase 3 Views">
+        <button
+          type="button"
+          id="btn-p3-tab-decrees"
+          role="tab"
+          aria-selected={subTab === 'decrees'}
+          className="subtab-btn"
+          onClick={() => setSubTab('decrees')}
+        >
+          Palace Decrees ({PALACE_DECREES.length})
+        </button>
+        <button
+          type="button"
+          id="btn-p3-tab-court"
+          role="tab"
+          aria-selected={subTab === 'court'}
+          className="subtab-btn"
+          onClick={() => setSubTab('court')}
+        >
+          {isRebirth ? 'Iron Rebirth, Salvage & Court' : 'District Salvage & Royal Court'}
+          {(hasPlotting || isRebirth) && <span className="alert-dot" aria-label="Action available" />}
+        </button>
+      </div>
+
+      {subTab === 'court' ? (
+        <CourtAndDistrictsPanel mode="decrees" />
+      ) : (
+        <>
+          {/* Projected Shortfalls & Forced Pillar Collapses */}
+          {(forecast.warnings.length > 0 || game.pendingPillarDowngrades.length > 0) && (
         <div
           className="panel-surface"
           style={{
@@ -275,6 +307,8 @@ export function PalaceDecreesStage() {
           })}
         </div>
       </div>
+        </>
+      )}
     </section>
   );
 }

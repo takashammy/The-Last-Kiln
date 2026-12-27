@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   generateSeedCode,
   KINGDOMS,
+  SCENARIO_REGISTRY,
   type CampaignMode,
   type KingdomId,
   type OmenId,
@@ -26,6 +27,11 @@ const OMENS: { id: OmenId; label: string; desc: string }[] = [
     label: 'The Great Tremor',
     desc: 'Aegean earthquake storms strike twice as often across the Mediterranean.',
   },
+  {
+    id: 'historical_ugarit',
+    label: 'Historical Ugarit (Ironman)',
+    desc: 'Fixed historical catastrophe timeline and harsher Sea Peoples wave if Hattusa falls.',
+  },
 ];
 
 export function TitleScreen() {
@@ -43,29 +49,39 @@ export function TitleScreen() {
     setOmens((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
   };
 
+  const plannedExpansions = SCENARIO_REGISTRY.filter((s) => !s.available);
+
   return (
     <main className="title-folio">
-      <header className="folio-hero">
+      <header className="folio-hero-grid">
         <div>
-          <div className="folio-kicker">HAVEN GAMES • LATE BRONZE AGE COLLAPSE (c. 1192–1180 BCE)</div>
+          <div className="folio-kicker">HAVEN GAMES • LATE BRONZE AGE COLLAPSE (c. 1192–1168 BCE)</div>
           <h1 className="folio-title">THE LAST KILN</h1>
-          <p style={{ maxInlineSize: '66ch', marginBlockStart: '8px', fontSize: '1.05rem', color: 'var(--text-secondary)' }}>
+          <p style={{ maxInlineSize: '62ch', marginBlockStart: '8px', fontSize: '1.03rem', color: 'var(--text-secondary)' }}>
             A reverse-tech-tree survival strategy and epistolary crisis simulator. Copper and tin arteries snap,
             displaced Sea Peoples swell from fallen neighbors, your own Palace Archive UI erodes as scribes vanish,
             and every desperate decree is fired in clay for archaeologists 3,000 years later.
           </p>
+          {hasSavedGame && savedGame.phase !== 'epilogue' && (
+            <div style={{ marginBlockStart: '14px' }}>
+              <button
+                type="button"
+                id="btn-resume-campaign"
+                className="btn-primary-cta"
+                onClick={resumeSavedCampaign}
+              >
+                Resume {KINGDOMS[savedGame.kingdomId].name} (T{savedGame.turn}/{savedGame.maxTurns})
+              </button>
+            </div>
+          )}
         </div>
 
-        {hasSavedGame && savedGame.phase !== 'epilogue' && (
-          <button
-            type="button"
-            id="btn-resume-campaign"
-            className="btn-primary-cta"
-            onClick={resumeSavedCampaign}
-          >
-            Resume {KINGDOMS[savedGame.kingdomId].name} (T{savedGame.turn}/{savedGame.maxTurns})
-          </button>
-        )}
+        <figure className="vignette-frame hero-vignette">
+          <img
+            src="/assets/vignette-kiln-archive.png"
+            alt="Engraved Bronze Age terracotta royal baking kiln surrounded by stacked clay tablets and stone cylinder seals inside a limestone archive chamber"
+          />
+        </figure>
       </header>
 
       <section aria-label="Choose Your Bronze Age Kingdom">
@@ -126,32 +142,43 @@ export function TitleScreen() {
       <section
         className="panel-surface"
         aria-label="Campaign Settings and Collapse Seed"
-        style={{ padding: '18px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '18px' }}
+        style={{ padding: '18px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <h2 className="panel-title">2. Campaign Horizon</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
             <button
               type="button"
               id="btn-mode-slice"
               className="seg-btn"
               aria-pressed={mode === 'slice_6y'}
-              style={{ padding: '10px' }}
+              style={{ padding: '10px 6px' }}
               onClick={() => setMode('slice_6y')}
             >
-              <strong>6-Year Accelerated</strong>
-              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>24 Turns (~20 min)</div>
+              <strong>6-Year</strong>
+              <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>24 Turns (~20 min)</div>
             </button>
             <button
               type="button"
               id="btn-mode-full"
               className="seg-btn"
               aria-pressed={mode === 'full_12y'}
-              style={{ padding: '10px' }}
+              style={{ padding: '10px 6px' }}
               onClick={() => setMode('full_12y')}
             >
-              <strong>12-Year Collapse</strong>
-              <div style={{ fontSize: '0.72rem', opacity: 0.85 }}>48 Turns (~60 min)</div>
+              <strong>12-Year</strong>
+              <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>48 Turns (~60 min)</div>
+            </button>
+            <button
+              type="button"
+              id="btn-mode-grand"
+              className="seg-btn"
+              aria-pressed={mode === 'grand_24y'}
+              style={{ padding: '10px 6px' }}
+              onClick={() => setMode('grand_24y')}
+            >
+              <strong>24-Year Grand</strong>
+              <div style={{ fontSize: '0.7rem', opacity: 0.85 }}>96 Turns • Rebirth</div>
             </button>
           </div>
 
@@ -187,23 +214,25 @@ export function TitleScreen() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <h2 className="panel-title">3. Omens of the Eclipse (Optional Modifiers)</h2>
-          {OMENS.map((o) => {
-            const active = omens.includes(o.id);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                id={`btn-omen-${o.id}`}
-                className="seg-btn"
-                aria-pressed={active}
-                style={{ textAlign: 'start', padding: '8px 10px' }}
-                onClick={() => toggleOmen(o.id)}
-              >
-                <strong>{active ? '✓ ' : ''}{o.label}</strong>
-                <div style={{ fontSize: '0.74rem', opacity: 0.88 }}>{o.desc}</div>
-              </button>
-            );
-          })}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '6px' }}>
+            {OMENS.map((o) => {
+              const active = omens.includes(o.id);
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  id={`btn-omen-${o.id}`}
+                  className="seg-btn"
+                  aria-pressed={active}
+                  style={{ textAlign: 'start', padding: '8px 10px' }}
+                  onClick={() => toggleOmen(o.id)}
+                >
+                  <strong>{active ? '✓ ' : ''}{o.label}</strong>
+                  <div style={{ fontSize: '0.72rem', opacity: 0.88 }}>{o.desc}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -218,6 +247,34 @@ export function TitleScreen() {
           Open the Royal Archive as {KINGDOMS[kingdomId].name} →
         </button>
       </div>
+
+      {/* DLC-Ready ScenarioPack Architecture Roadmap Strip */}
+      <section className="panel-surface" style={{ padding: '14px 18px' }} aria-label="Planned Chronicle Expansions">
+        <div className="stepper-row" style={{ marginBlockEnd: '10px', flexWrap: 'wrap' }}>
+          <h2 className="panel-title">Chronicle Expansion Roadmap (ScenarioPack-Ready Engine)</h2>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            Export any finished campaign as a Chronicle JSON snapshot for future sequel eras
+          </span>
+        </div>
+        <div className="expansion-strip">
+          {plannedExpansions.map((exp) => (
+            <article key={exp.id} className="expansion-card">
+              <div className="decree-kicker" style={{ color: 'var(--verdigris-600)' }}>
+                {exp.dlcBadge}
+              </div>
+              <div className="tabular" style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Script: {exp.defaultScript.replace('_', ' ')}
+              </div>
+              <h3 className="display-font" style={{ fontSize: '0.88rem', marginBlock: '2px' }}>
+                {exp.title}
+              </h3>
+              <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                {exp.description}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }

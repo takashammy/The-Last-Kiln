@@ -1,7 +1,20 @@
 import type { PrngState } from './prng.js';
 
 export type KingdomId = 'ugarit' | 'hattusa' | 'egypt' | 'alashiya';
-export type CampaignMode = 'slice_6y' | 'full_12y';
+export type CampaignMode = 'slice_6y' | 'full_12y' | 'grand_24y';
+export type WritingScript =
+  | 'cuneiform'
+  | 'linear_b'
+  | 'hieratic'
+  | 'phoenician'
+  | 'nomad_tallies';
+export type ScenarioPackId =
+  | 'bronze_collapse_base'
+  | 'oars_of_the_sea'
+  | 'ashes_of_the_aegean'
+  | 'eastern_gate'
+  | 'phoenician_dawn';
+export type CampaignEra = 'bronze_collapse' | 'iron_rebirth';
 export type Season = 'spring' | 'summer' | 'harvest' | 'winter';
 export type TurnPhase =
   | 'kiln_desk'
@@ -348,12 +361,70 @@ export interface KingdomDefinition {
   basePopulationGrainUpkeep: number;
 }
 
+export type DistrictId =
+  | 'foundry_quarter'
+  | 'house_of_tablets'
+  | 'harbor_quay'
+  | 'royal_terraces'
+  | 'envoy_hall';
+
+export type DistrictStatus = 'intact' | 'fortified' | 'cannibalized' | 'ruined';
+
+export interface DistrictState {
+  id: DistrictId;
+  name: string;
+  pillarId: PillarId;
+  status: DistrictStatus;
+  bonusSummary: string;
+  salvageSummary: string;
+}
+
+export type MinisterId = 'archivist' | 'admiral' | 'foundryman' | 'steward' | 'marshal';
+export type MinisterStatus = 'loyal' | 'disgruntled' | 'plotting' | 'exiled';
+
+export interface MinisterState {
+  id: MinisterId;
+  name: string;
+  title: string;
+  pillarId: PillarId;
+  loyalty: number; // 0..100
+  status: MinisterStatus;
+  traitName: string;
+  traitDesc: string;
+}
+
+export type RebirthProjectId =
+  | 'alphabet_revival'
+  | 'iron_trade_league'
+  | 'citadel_renaissance';
+
+export interface ChronicleSnapshot {
+  version: 1;
+  exportedAtTurn: number;
+  sourceScenario: ScenarioPackId;
+  kingdomId: KingdomId;
+  seed: string;
+  endingId: LegacyEndingId;
+  yearBceEnded: number;
+  ironStage: GameState['ironStage'];
+  literacyTier: PillarTier;
+  settledFederates: number;
+  refugeesSaved: number;
+  fallenNodes: NodeId[];
+  survivingRoutes: TradeRouteId[];
+  narrativeFlags: string[];
+  firedTablets: FiredTabletRecord[];
+}
+
 export interface GameState {
   version: number;
+  scenarioId: ScenarioPackId;
+  writingScript: WritingScript;
+  era: CampaignEra;
   turn: number; // 1..maxTurns
-  maxTurns: number; // 24 (slice) or 48 (full)
-  yearIndex: number; // 1..12
-  yearBce: number; // 1192..1180
+  maxTurns: number; // 24 (slice), 48 (full), or 96 (grand)
+  yearIndex: number; // 1..24
+  yearBce: number; // 1192..1168
   season: Season;
   phase: TurnPhase;
   kingdomId: KingdomId;
@@ -365,6 +436,9 @@ export interface GameState {
 
   stockpile: Stockpile;
   pillars: Record<PillarId, PillarState>;
+  districts: Record<DistrictId, DistrictState>;
+  ministers: Record<MinisterId, MinisterState>;
+  rebirthProjectsCompleted: RebirthProjectId[];
   citadelIntegrity: number; // 0..100 (0 = capital falls)
   legitimacy: number; // 0..100
   scribes: number;
@@ -414,6 +488,11 @@ export type GameAction =
   | { type: 'SET_SCRIBE_FUNDING'; funding: 'full' | 'reduced' | 'none' }
   | { type: 'TOGGLE_WALL_REPAIR'; enabled: boolean }
   | { type: 'TOGGLE_EXODUS_ARK'; enabled: boolean }
+  | { type: 'FORTIFY_DISTRICT'; districtId: DistrictId }
+  | { type: 'CANNIBALIZE_DISTRICT'; districtId: DistrictId }
+  | { type: 'GRANT_MINISTER_FAVOR'; ministerId: MinisterId }
+  | { type: 'EXILE_MINISTER'; ministerId: MinisterId }
+  | { type: 'ENACT_REBIRTH_PROJECT'; projectId: RebirthProjectId }
   | { type: 'ADVANCE_TO_DECREES' }
   | { type: 'RETURN_TO_RELIEF_MAP' }
   | { type: 'ENACT_DECREE'; decreeId: string }
