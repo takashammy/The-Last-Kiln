@@ -41,7 +41,7 @@ export function PillarRail() {
             >
               <div className="pillar-row">
                 <span className="pillar-name">
-                  <PillarGlyph pillar={pid} size={16} />
+                  <PillarGlyph pillar={pid} tier={p.tier} size={18} />
                   <span>{meta.name}</span>
                 </span>
                 <span

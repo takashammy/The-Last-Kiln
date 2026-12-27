@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { KINGDOMS } from '@last-kiln/sim';
+import type { SceneBackdropKey } from './assets/assetManifest';
 import { ArchiveDrawerDialog } from './components/ArchiveDrawerDialog';
 import { DismantleDialog } from './components/DismantleDialog';
 import { EpilogueView } from './components/EpilogueView';
@@ -10,6 +11,7 @@ import { PillarRail } from './components/PillarRail';
 import { ReckoningStage } from './components/ReckoningStage';
 import { ReliefMapStage } from './components/ReliefMapStage';
 import { RightTray } from './components/RightTray';
+import { TabletopStage25D } from './components/TabletopStage25D';
 import { TitleScreen } from './components/TitleScreen';
 import { TopArchiveBar } from './components/TopArchiveBar';
 import { useGameStore } from './store/gameStore';
@@ -18,6 +20,7 @@ export function App() {
   const screen = useGameStore((s) => s.screen);
   const game = useGameStore((s) => s.game);
   const archivistClarity = useGameStore((s) => s.archivistClarity);
+  const lighting25D = useGameStore((s) => s.lighting25D);
   const kilnFlashing = useGameStore((s) => s.kilnFlashing);
   const liveAnnouncement = useGameStore((s) => s.liveAnnouncement);
 
@@ -38,9 +41,44 @@ export function App() {
     }
   }, [screen, game.kingdomId, game.yearBce, game.season, game.phase, game.epilogue]);
 
+  const literacyTier = game.pillars.literacy.tier;
+
+  const activeScene: SceneBackdropKey =
+    screen === 'title'
+      ? 'title'
+      : game.phase === 'epilogue'
+        ? 'epilogue'
+        : literacyTier === 1
+          ? 'literacy_decay_t1'
+          : game.phase === 'kiln_desk'
+            ? game.era === 'iron_rebirth'
+              ? 'desk_iron_rebirth'
+              : game.kingdomId === 'ugarit'
+                ? 'kiln_desk'
+                : (`desk_${game.kingdomId}` as SceneBackdropKey)
+            : game.phase === 'relief_map'
+              ? 'kiln_desk'
+              : game.phase === 'palace_decrees'
+                ? game.globalCollapseIndex > 70
+                  ? 'siege_twilight'
+                  : 'decrees_court'
+                : 'reckoning_kiln';
+
+  const backdrop = (
+    <TabletopStage25D
+      scene={activeScene}
+      globalCollapseIndex={screen === 'title' ? 18 : game.globalCollapseIndex}
+      literacyTier={screen === 'title' ? 4 : literacyTier}
+      era={screen === 'title' ? 'bronze_collapse' : game.era}
+      kilnFlashing={kilnFlashing}
+      enabled={lighting25D}
+    />
+  );
+
   if (screen === 'title') {
     return (
       <>
+        {backdrop}
         <TitleScreen />
         <div className="visually-hidden" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
@@ -52,6 +90,7 @@ export function App() {
   if (game.phase === 'epilogue') {
     return (
       <>
+        {backdrop}
         <EpilogueView />
         <div className="visually-hidden" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
@@ -60,46 +99,47 @@ export function App() {
     );
   }
 
-  const literacyTier = game.pillars.literacy.tier;
-
   return (
-    <div
-      className="desk-shell"
-      data-literacy-tier={literacyTier}
-      data-archivist-clarity={archivistClarity}
-      data-writing-script={game.writingScript}
-      data-era={game.era}
-    >
-      <a href="#main-stage" className="visually-hidden">
-        Skip to active palace desk stage
-      </a>
+    <>
+      {backdrop}
+      <div
+        className="desk-shell"
+        data-literacy-tier={literacyTier}
+        data-archivist-clarity={archivistClarity}
+        data-writing-script={game.writingScript}
+        data-era={game.era}
+      >
+        <a href="#main-stage" className="visually-hidden">
+          Skip to active palace desk stage
+        </a>
 
-      <TopArchiveBar />
+        <TopArchiveBar />
 
-      <div className="desk-workspace">
-        <PillarRail />
+        <div className="desk-workspace">
+          <PillarRail />
 
-        <main id="main-stage" tabIndex={-1}>
-          {game.phase === 'kiln_desk' && <KilnDeskStage />}
-          {game.phase === 'relief_map' && <ReliefMapStage />}
-          {game.phase === 'palace_decrees' && <PalaceDecreesStage />}
-          {game.phase === 'seasons_reckoning' && <ReckoningStage />}
-        </main>
+          <main id="main-stage" tabIndex={-1}>
+            {game.phase === 'kiln_desk' && <KilnDeskStage />}
+            {game.phase === 'relief_map' && <ReliefMapStage />}
+            {game.phase === 'palace_decrees' && <PalaceDecreesStage />}
+            {game.phase === 'seasons_reckoning' && <ReckoningStage />}
+          </main>
 
-        <RightTray />
+          <RightTray />
+        </div>
+
+        <PhaseFooter />
+
+        <DismantleDialog />
+        <ArchiveDrawerDialog />
+        <div className="decay-vignette" aria-hidden="true" />
+        {kilnFlashing && <div className="kiln-flash-overlay" aria-hidden="true" />}
+
+        <div className="visually-hidden" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </div>
       </div>
-
-      <PhaseFooter />
-
-      <DismantleDialog />
-      <ArchiveDrawerDialog />
-      <div className="decay-vignette" aria-hidden="true" />
-      {kilnFlashing && <div className="kiln-flash-overlay" aria-hidden="true" />}
-
-      <div className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
-      </div>
-    </div>
+    </>
   );
 }
 

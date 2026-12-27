@@ -5,10 +5,14 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'vignette-dev-cache',
+      name: 'asset-dev-cache',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (req.url && req.url.startsWith('/src/assets/') && req.url.includes('.png')) {
+          if (
+            req.url &&
+            req.url.startsWith('/src/assets/') &&
+            (req.url.includes('.png') || req.url.includes('.webp') || req.url.includes('.jpg'))
+          ) {
             res.setHeader('Cache-Control', 'public, max-age=3600');
           }
           next();

@@ -6,6 +6,7 @@ import {
   type DistrictId,
   type MinisterId,
 } from '@last-kiln/sim';
+import { getDistrictSprite, getMinisterSprite } from '../assets/assetManifest';
 import { useGameStore } from '../store/gameStore';
 
 const DISTRICT_ORDER: DistrictId[] = [
@@ -23,6 +24,14 @@ const MINISTER_ORDER: MinisterId[] = [
   'steward',
   'marshal',
 ];
+
+const DISTRICT_SIGILS: Record<DistrictId, string> = {
+  foundry_quarter: 'FRG',
+  house_of_tablets: 'ARC',
+  harbor_quay: 'QUY',
+  royal_terraces: 'TER',
+  envoy_hall: 'ENV',
+};
 
 export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
   const game = useGameStore((s) => s.game);
@@ -117,17 +126,29 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
             const d = game.districts[id];
             const isFortified = d.status === 'fortified';
             const isCannibalized = d.status === 'cannibalized' || d.status === 'ruined';
+            const distSprite = getDistrictSprite(id, d.status);
 
             return (
               <article key={id} className="district-card" data-status={d.status}>
                 <div>
-                  <div className="stepper-row" style={{ marginBlockEnd: '4px' }}>
-                    <span className="decree-kicker">{PILLAR_META[d.pillarId].shortName}</span>
-                    <span className="status-chip" data-status={d.status}>
-                      {d.status.toUpperCase()}
-                    </span>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginBlockEnd: '6px' }}>
+                    <div className="district-tile-slot" data-status={d.status} aria-hidden="true">
+                      {distSprite ? (
+                        <img src={distSprite} alt="" />
+                      ) : (
+                        <span className="display-font">{DISTRICT_SIGILS[id]}</span>
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minInlineSize: 0 }}>
+                      <div className="stepper-row" style={{ marginBlockEnd: '3px' }}>
+                        <span className="decree-kicker">{PILLAR_META[d.pillarId].shortName}</span>
+                        <span className="status-chip" data-status={d.status}>
+                          {d.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <h3 className="display-font" style={{ fontSize: '0.92rem' }}>{d.name}</h3>
+                    </div>
                   </div>
-                  <h3 className="display-font" style={{ fontSize: '0.92rem' }}>{d.name}</h3>
                   <p style={{ fontSize: '0.79rem', color: 'var(--text-secondary)', marginBlockStart: '4px' }}>
                     {d.bonusSummary}
                   </p>
@@ -182,17 +203,35 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
           {MINISTER_ORDER.map((id) => {
             const m = game.ministers[id];
             const isExiled = m.status === 'exiled';
+            const portraitSprite = getMinisterSprite(id, m.status);
+            const initials = m.name
+              .split(/\s|-/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part[0]?.toUpperCase() ?? '')
+              .join('');
 
             return (
               <article key={id} className="minister-card" data-status={m.status}>
                 <div>
-                  <div className="stepper-row" style={{ marginBlockEnd: '3px' }}>
-                    <span className="decree-kicker">{m.title}</span>
-                    <span className="status-chip" data-status={m.status}>
-                      {m.status.toUpperCase()}
-                    </span>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBlockEnd: '6px' }}>
+                    <div className="minister-coin-frame" data-status={m.status} aria-hidden="true">
+                      {portraitSprite ? (
+                        <img src={portraitSprite} alt="" />
+                      ) : (
+                        <span className="display-font">{initials}</span>
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minInlineSize: 0 }}>
+                      <div className="stepper-row" style={{ marginBlockEnd: '2px' }}>
+                        <span className="decree-kicker">{m.title}</span>
+                        <span className="status-chip" data-status={m.status}>
+                          {m.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <h3 className="display-font" style={{ fontSize: '0.96rem' }}>{m.name}</h3>
+                    </div>
                   </div>
-                  <h3 className="display-font" style={{ fontSize: '0.96rem' }}>{m.name}</h3>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     <strong>{m.traitName}:</strong> {m.traitDesc}
                   </div>

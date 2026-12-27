@@ -62,6 +62,7 @@ export interface ClientStore {
   archiveDrawerOpen: boolean;
 
   archivistClarity: boolean;
+  lighting25D: boolean;
   muted: boolean;
   ambienceOn: boolean;
   kilnFlashing: boolean;
@@ -83,6 +84,7 @@ export interface ClientStore {
   openDismantleModal: (pillar: PillarId | null) => void;
   setArchiveDrawerOpen: (open: boolean) => void;
   toggleArchivistClarity: () => void;
+  toggleLighting25D: () => void;
   toggleMute: () => void;
   toggleAmbience: () => void;
 }
@@ -103,6 +105,7 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   archiveDrawerOpen: false,
 
   archivistClarity: false,
+  lighting25D: true,
   muted: false,
   ambienceOn: false,
   kilnFlashing: false,
@@ -239,6 +242,15 @@ export const useGameStore = create<ClientStore>((set, get) => ({
       liveAnnouncement: !s.archivistClarity
         ? 'Archivist Clarity enabled: marginal figures visible.'
         : 'Archivist Clarity disabled: full diegetic literacy decay active.',
+    }));
+  },
+
+  toggleLighting25D: () => {
+    set((s) => ({
+      lighting25D: !s.lighting25D,
+      liveAnnouncement: !s.lighting25D
+        ? '2.5D tabletop normal-mapped firelight enabled.'
+        : '2.5D lighting paused; static tabletop backdrop active.',
     }));
   },
 

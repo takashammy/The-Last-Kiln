@@ -1,4 +1,10 @@
 import type { PillarId, PillarTier, ResourceId, SealEmblem } from '@last-kiln/sim';
+import {
+  getPillarSprite,
+  getResourceSprite,
+  getSealSprite,
+  getUiSprite,
+} from '../assets/assetManifest';
 
 export const RESOURCE_LABELS: Record<ResourceId, string> = {
   grain: 'Grain',
@@ -99,6 +105,26 @@ export function ResourceGlyph({
   severity?: 'ok' | 'warn' | 'crit';
   size?: number;
 }) {
+  const sprite = getResourceSprite(resource, severity);
+  const bowl = getUiSprite(
+    severity === 'crit' ? 'bowl_cracked' : severity === 'warn' ? 'bowl_chipped' : 'bowl_intact',
+  );
+  if (sprite) {
+    return (
+      <span
+        className="resource-bowl-slot"
+        style={{
+          inlineSize: `${size + 8}px`,
+          blockSize: `${size + 8}px`,
+          backgroundImage: bowl ? `url(${bowl})` : undefined,
+        }}
+        aria-hidden="true"
+      >
+        <img src={sprite} alt="" width={size} height={size} style={{ objectFit: 'contain' }} />
+      </span>
+    );
+  }
+
   const stroke =
     severity === 'crit'
       ? 'var(--crimson-500)'
@@ -187,7 +213,29 @@ export function ResourceGlyph({
   }
 }
 
-export function PillarGlyph({ pillar, size = 18 }: { pillar: PillarId; size?: number }) {
+export function PillarGlyph({
+  pillar,
+  tier = 4,
+  size = 18,
+}: {
+  pillar: PillarId;
+  tier?: PillarTier;
+  size?: number;
+}) {
+  const sprite = getPillarSprite(pillar, tier);
+  if (sprite) {
+    return (
+      <img
+        src={sprite}
+        alt=""
+        width={size}
+        height={size}
+        aria-hidden="true"
+        style={{ objectFit: 'contain', flexShrink: 0 }}
+      />
+    );
+  }
+
   switch (pillar) {
     case 'metallurgy':
       return (
@@ -228,6 +276,19 @@ export function PillarGlyph({ pillar, size = 18 }: { pillar: PillarId; size?: nu
 }
 
 export function SealMedallion({ seal, size = 36 }: { seal: SealEmblem; size?: number }) {
+  const sealSprite = getSealSprite(seal);
+  if (sealSprite) {
+    return (
+      <img
+        src={sealSprite}
+        alt={`${seal} royal seal`}
+        width={size}
+        height={size}
+        style={{ objectFit: 'contain', flexShrink: 0, borderRadius: '50%' }}
+      />
+    );
+  }
+
   const palette: Record<SealEmblem, { bg: string; fg: string; label: string }> = {
     ugarit: { bg: '#28466E', fg: '#EAE2D1', label: 'UGA' },
     hattusa: { bg: '#7A1C18', fg: '#E7D1A0', label: 'HAT' },

@@ -17,9 +17,11 @@ export function TopArchiveBar() {
   const game = useGameStore((s) => s.game);
   const highlightedResources = useGameStore((s) => s.highlightedResources);
   const archivistClarity = useGameStore((s) => s.archivistClarity);
+  const lighting25D = useGameStore((s) => s.lighting25D);
   const muted = useGameStore((s) => s.muted);
   const ambienceOn = useGameStore((s) => s.ambienceOn);
   const toggleArchivistClarity = useGameStore((s) => s.toggleArchivistClarity);
+  const toggleLighting25D = useGameStore((s) => s.toggleLighting25D);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const toggleAmbience = useGameStore((s) => s.toggleAmbience);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
@@ -149,6 +151,16 @@ export function TopArchiveBar() {
         </div>
 
         <div className="header-controls">
+          <button
+            type="button"
+            id="btn-lighting-25d"
+            className="btn-subtle"
+            aria-pressed={lighting25D}
+            onClick={toggleLighting25D}
+            title="Toggle real-time 2.5D normal-mapped kiln firelight and tabletop parallax"
+          >
+            2.5D
+          </button>
           <button
             type="button"
             id="btn-archivist-clarity"
