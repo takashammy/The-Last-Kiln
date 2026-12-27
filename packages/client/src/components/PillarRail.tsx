@@ -19,7 +19,7 @@ export function PillarRail() {
   const crackWeb = getFxSprite('fx_crack_web');
 
   return (
-    <aside className="panel-surface" aria-label="Five Civilizational Pillars">
+    <aside className="panel-surface pillar-rail-panel" aria-label="Five Civilizational Pillars">
       <div className="panel-header">
         <h2 className="panel-title">Reverse Tech Tree</h2>
         <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>

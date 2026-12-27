@@ -81,7 +81,13 @@ type HoveredTarget =
   | { kind: 'route'; id: TradeRouteId }
   | null;
 
-export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean }) {
+export function ReliefMapCanvas({
+  interactive = true,
+  fullScreenOverlay = false,
+}: {
+  interactive?: boolean;
+  fullScreenOverlay?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const game = useGameStore((s) => s.game);
   const selectedRouteId = useGameStore((s) => s.selectedRouteId);
@@ -96,6 +102,7 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
   const dedicatedMapBackdrop = hasDedicatedMapBackdrop();
   const isTilted = tilted25D;
   const fullTableMode = isTilted && Boolean(dedicatedMapBackdrop);
+  const isFullScreenTable = fullScreenOverlay && fullTableMode;
   const viewW = fullTableMode ? TABLE_WIDTH : MAP_WIDTH;
   const viewH = fullTableMode ? TABLE_HEIGHT : MAP_HEIGHT;
   const tokenScale = fullTableMode ? 1.38 : 1;
@@ -231,14 +238,15 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
 
   return (
     <div
-      className="relief-map-frame"
+      className={isFullScreenTable ? 'relief-map-fullscreen-layer' : 'relief-map-frame'}
       data-motion-paused={motionPaused}
       data-tilted-25d={isTilted}
       data-full-table={fullTableMode}
     >
       <svg
-        className="relief-map-svg"
+        className={isFullScreenTable ? 'relief-map-fullscreen-svg' : 'relief-map-svg'}
         viewBox={`0 0 ${viewW} ${viewH}`}
+        preserveAspectRatio="xMidYMid slice"
         role="img"
         aria-label="Eastern Mediterranean Late Bronze Age Relief Map showing kingdoms, inlaid copper-tin trade routes, in-transit ships, and Sea Peoples waves"
       >
@@ -266,16 +274,19 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
           </filter>
         </defs>
 
-        {/* Full-Table Natural War-Table Backdrop (Matches Reference Mockup Edge-to-Edge) */}
+        {/* In full-screen Phase 2 mode, the live WebGL2 TabletopStage25D IS the single room & map!
+            Only draw an embedded backdrop image for mini-maps or Flat Map mode. */}
         {fullTableMode && dedicatedMapBackdrop ? (
-          <image
-            href={dedicatedMapBackdrop}
-            x="0"
-            y="0"
-            width={TABLE_WIDTH}
-            height={TABLE_HEIGHT}
-            preserveAspectRatio="xMidYMid slice"
-          />
+          isFullScreenTable ? null : (
+            <image
+              href={dedicatedMapBackdrop}
+              x="0"
+              y="0"
+              width={TABLE_WIDTH}
+              height={TABLE_HEIGHT}
+              preserveAspectRatio="xMidYMid slice"
+            />
+          )
         ) : (
           <>
             {/* Flat Schematic Relief Map Mode */}
@@ -386,7 +397,7 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
                   role="button"
                   tabIndex={0}
                   aria-label={`${route.label}. Piracy risk ${piracyPct} percent. ${hasOrder ? 'Order staged.' : 'No order staged.'}`}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: 'pointer', pointerEvents: 'auto' }}
                   onMouseEnter={() => setHovered({ kind: 'route', id: route.id })}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered({ kind: 'route', id: route.id })}
@@ -406,7 +417,7 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
                     width="56"
                     height="24"
                     rx="3"
-                    fill={isSelected ? '#1B1714' : hasOrder ? '#B54A28' : '#F3EDE0'}
+                    fill={isSelected ? '#261B12' : hasOrder ? '#B54A28' : '#F3EDE0'}
                     stroke={isSelected || isHovered ? '#E7D1A0' : '#A6772E'}
                     strokeWidth={isHovered ? 2 : 1.4}
                   />
@@ -414,10 +425,10 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
                     x="0"
                     y="4"
                     textAnchor="middle"
-                    fill={isSelected || hasOrder ? '#F3EDE0' : '#1B1714'}
-                    fontSize="9.5"
-                    fontFamily="IBM Plex Mono, monospace"
-                    fontWeight="600"
+                    fill={isSelected || hasOrder ? '#F3EDE0' : '#261B12'}
+                    fontSize="10.5"
+                    fontFamily="Cormorant SC, Cinzel, serif"
+                    fontWeight="700"
                   >
                     {hasOrder
                       ? route.order!.mode === 'aid'
@@ -587,7 +598,11 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
               role={interactive && !node.isPlayer ? 'button' : undefined}
               tabIndex={interactive && !node.isPlayer ? 0 : undefined}
               aria-label={`${node.name}: ${isFogged ? 'obscured by archive decay fog' : node.status}`}
-              style={{ cursor: interactive && !node.isPlayer ? 'pointer' : 'default', opacity: isFogged ? 0.56 : 1 }}
+              style={{
+                cursor: interactive && !node.isPlayer ? 'pointer' : 'default',
+                opacity: isFogged ? 0.56 : 1,
+                pointerEvents: 'auto',
+              }}
               onMouseEnter={() => setHovered({ kind: 'node', id: node.id })}
               onMouseLeave={() => setHovered(null)}
               onFocus={() => setHovered({ kind: 'node', id: node.id })}
@@ -713,73 +728,89 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
           </g>
         )}
 
-        {/* Engraved Stone Title Plaque Positioned Cleanly at Top Center (Like Reference!) */}
-        <g transform={fullTableMode ? 'translate(540, 186)' : 'translate(18, 18)'}>
-          <rect
-            width={fullTableMode ? 520 : 256}
-            height={44}
-            rx="2"
-            fill="rgba(27, 23, 20, 0.88)"
-            stroke="#C79948"
-            strokeWidth="1.4"
-          />
-          <text
-            x={fullTableMode ? 260 : 12}
-            y="19"
-            textAnchor={fullTableMode ? 'middle' : 'start'}
-            fill="#E7D1A0"
-            fontSize={fullTableMode ? '13.5' : '11'}
-            fontFamily="Cinzel, serif"
-            fontWeight="700"
-            letterSpacing="1.4"
-          >
-            EASTERN MEDITERRANEAN RELIEF TABLE
-          </text>
-          <text
-            x={fullTableMode ? 260 : 12}
-            y="35"
-            textAnchor={fullTableMode ? 'middle' : 'start'}
-            fill="#CFC1A7"
-            fontSize={fullTableMode ? '10.5' : '9'}
-            fontFamily="IBM Plex Mono, monospace"
-          >
-            {game.turn >= game.seedProfile.tinCollapseTurn
-              ? 'EASTERN TIN CARAVANS SEVERED'
-              : showFog
-                ? `ARCHIVE FOG (TIER ${literacyTier}) • ${game.yearBce} BCE`
-                : `LATE BRONZE AGE • ${game.yearBce} BCE`}
-          </text>
-        </g>
+        {/* Engraved Stone Title Plaque (shown in mini-map & Flat Map modes; omitted in full-screen war-table where carved top tabs sit) */}
+        {!isFullScreenTable && (
+          <g transform={fullTableMode ? 'translate(540, 186)' : 'translate(18, 18)'}>
+            <rect
+              width={fullTableMode ? 520 : 256}
+              height={44}
+              rx="2"
+              fill="rgba(27, 23, 20, 0.88)"
+              stroke="#C79948"
+              strokeWidth="1.4"
+            />
+            <text
+              x={fullTableMode ? 260 : 12}
+              y="19"
+              textAnchor={fullTableMode ? 'middle' : 'start'}
+              fill="#E7D1A0"
+              fontSize={fullTableMode ? '13.5' : '11'}
+              fontFamily="Cinzel, serif"
+              fontWeight="700"
+              letterSpacing="1.4"
+            >
+              EASTERN MEDITERRANEAN RELIEF TABLE
+            </text>
+            <text
+              x={fullTableMode ? 260 : 12}
+              y="35"
+              textAnchor={fullTableMode ? 'middle' : 'start'}
+              fill="#CFC1A7"
+              fontSize={fullTableMode ? '10.5' : '9'}
+              fontFamily="Cormorant SC, serif"
+            >
+              {game.turn >= game.seedProfile.tinCollapseTurn
+                ? 'EASTERN TIN CARAVANS SEVERED'
+                : showFog
+                  ? `ARCHIVE FOG (TIER ${literacyTier}) • ${game.yearBce} BCE`
+                  : `LATE BRONZE AGE • ${game.yearBce} BCE`}
+            </text>
+          </g>
+        )}
       </svg>
 
       <canvas ref={canvasRef} className="ash-canvas" aria-hidden="true" />
 
-      {/* Interactive Brass Inspection Tooltip Card (Hoverable & Esc-Dismissible) */}
+      {/* Interactive Papyrus / Clay Inspection Tooltip Card (Hoverable & Esc-Dismissible) */}
       {(hoveredNode || hoveredRoute) && (
         <div
           className="map-inspect-card"
           role="tooltip"
+          data-warning={
+            hoveredNode?.status === 'besieged' || hoveredNode?.status === 'fallen'
+              ? 'true'
+              : 'false'
+          }
+          data-fullscreen={isFullScreenTable ? 'true' : 'false'}
           style={
-            hoveredNode && hoveredNode.x > 700
-              ? { insetInlineEnd: 'auto', insetInlineStart: '12px', insetBlockStart: '70px' }
-              : undefined
+            isFullScreenTable
+              ? {
+                  position: 'fixed',
+                  insetInlineStart: '254px',
+                  insetBlockStart: '112px',
+                  insetInlineEnd: 'auto',
+                  pointerEvents: 'auto',
+                }
+              : hoveredNode && hoveredNode.x > 700
+                ? { insetInlineEnd: 'auto', insetInlineStart: '12px', insetBlockStart: '70px' }
+                : undefined
           }
           onMouseLeave={() => setHovered(null)}
         >
           {hoveredNode && (
             <>
-              <div className="decree-kicker" style={{ color: '#E89238' }}>
+              <div className="decree-kicker" style={{ color: 'var(--clay-baked)' }}>
                 {hoveredNode.region.toUpperCase()}
               </div>
-              <strong className="display-font" style={{ fontSize: '0.92rem', color: '#F3EDE0' }}>
+              <strong className="display-font" style={{ fontSize: '0.96rem', color: 'var(--ink-900)' }}>
                 {hoveredNode.name} — {hoveredNode.title}
               </strong>
               {showFog && !adjacentNodeIds.has(hoveredNode.id) ? (
-                <p style={{ fontSize: '0.78rem', color: '#DDD2BC', marginBlockStart: '4px' }}>
+                <p style={{ fontSize: '0.84rem', color: 'var(--ink-700)', marginBlockStart: '4px' }}>
                   Archive scribal links severed. Only distant coastal smoke or sailor rumor reaches the throne.
                 </p>
               ) : (
-                <div style={{ fontSize: '0.76rem', color: '#DDD2BC', marginBlockStart: '4px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <div style={{ fontSize: '0.84rem', color: 'var(--ink-700)', marginBlockStart: '4px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
                   <div>
                     Status: <strong>{hoveredNode.status.toUpperCase()}</strong>
                     {(literacyTier >= 3 || archivistClarity) && ` • Stability ${hoveredNode.stability}% • Trust ${hoveredNode.trust}%`}
@@ -789,7 +820,7 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
                     {hoveredNode.needs.join(', ')}
                   </div>
                   {interactive && !hoveredNode.isPlayer && (
-                    <div style={{ color: '#E7D1A0', fontStyle: 'italic' }}>
+                    <div style={{ color: 'var(--clay-baked)', fontStyle: 'italic' }}>
                       Click miniature to open connecting trade artery
                     </div>
                   )}
@@ -800,13 +831,13 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
 
           {hoveredRoute && (
             <>
-              <div className="decree-kicker" style={{ color: '#E89238' }}>
+              <div className="decree-kicker" style={{ color: 'var(--clay-baked)' }}>
                 {hoveredRoute.kind === 'sea' ? 'MARITIME LANE' : 'OVERLAND CARAVAN'} • {hoveredRoute.status.toUpperCase()}
               </div>
-              <strong className="display-font" style={{ fontSize: '0.92rem', color: '#F3EDE0' }}>
+              <strong className="display-font" style={{ fontSize: '0.96rem', color: 'var(--ink-900)' }}>
                 {hoveredRoute.label}
               </strong>
-              <div style={{ fontSize: '0.76rem', color: '#DDD2BC', marginBlockStart: '4px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <div style={{ fontSize: '0.84rem', color: 'var(--ink-700)', marginBlockStart: '4px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
                 <div>
                   Primary Cargo: <strong>{hoveredRoute.primaryResource.toUpperCase()}</strong> • Transit:{' '}
                   {hoveredRoute.transitTurns} Season{hoveredRoute.transitTurns > 1 ? 's' : ''}
@@ -822,9 +853,9 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
         </div>
       )}
 
-      <div className="map-legend">
+      <div className={isFullScreenTable ? 'map-floating-controls' : 'map-legend'}>
         <span>
-          <strong>Inlaid Threads:</strong> Copper (Orange) • Tin (Silver) • Grain (Gold) • Snapped (Verdigris)
+          <strong>Inlaid Threads:</strong> Copper • Tin • Grain • Snapped
         </span>
         <div className="map-controls-bar">
           <span className="tabular">
@@ -837,7 +868,7 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
                 id="btn-map-tilt-toggle"
                 className="btn-subtle"
                 aria-pressed={tilted25D}
-                style={{ minBlockSize: '24px', padding: '2px 8px', fontSize: '0.7rem' }}
+                style={{ minBlockSize: '24px', padding: '2px 10px', fontSize: '0.76rem' }}
                 onClick={() => setTilted25D((t) => !t)}
               >
                 {tilted25D ? 'War-Table Diorama' : 'Flat Map'}
@@ -846,7 +877,7 @@ export function ReliefMapCanvas({ interactive = true }: { interactive?: boolean 
                 type="button"
                 id="btn-map-ash-toggle"
                 className="btn-subtle"
-                style={{ minBlockSize: '24px', padding: '2px 8px', fontSize: '0.7rem' }}
+                style={{ minBlockSize: '24px', padding: '2px 10px', fontSize: '0.76rem' }}
                 onClick={() => setMotionPaused((p) => !p)}
               >
                 {motionPaused ? 'Resume Ash' : 'Pause Ash'}

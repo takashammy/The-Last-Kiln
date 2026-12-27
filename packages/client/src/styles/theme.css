@@ -53,10 +53,10 @@
     --clay-ember: #d9683a;
     --clay-char: #3d241b;
 
-    --ink-900: #1b1714;
-    --ink-700: #352d26;
-    --ink-500: #5c5145;
-    --ink-400: #7a6d5e;
+    --ink-900: #261b12;
+    --ink-700: #3e2e21;
+    --ink-500: #624e3b;
+    --ink-400: #806a54;
 
     --bronze-500: #a6772e;
     --bronze-400: #c79948;
@@ -88,10 +88,11 @@
     --border-strong: color-mix(in srgb, var(--ink-700) 48%, transparent);
     --focus-ring: var(--lapis-600);
 
-    /* Typography */
+    /* Classical Carved-Stone & Manuscript Typography */
+    --font-hero: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
     --font-display: 'Cinzel', 'Palatino Linotype', Georgia, serif;
-    --font-prose: 'Newsreader', Georgia, 'Times New Roman', serif;
-    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-prose: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --font-mono: 'Cormorant SC', 'Cinzel', Georgia, serif;
 
     /* Radii & Shadows */
     --radius-sharp: 3px;
@@ -123,7 +124,8 @@
       );
     color: var(--text-primary);
     font-family: var(--font-prose);
-    font-size: 16px;
+    font-size: 17px;
+    font-weight: 500;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }

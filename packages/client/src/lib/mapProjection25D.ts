@@ -121,7 +121,7 @@ export const TABLE_NODE_COORDS: Record<string, ProjectedPoint> = {
   alashiya: { x: 875, y: 492, scale: 1.0 },
   ugarit: { x: 1006, y: 482, scale: 1.0 },
   carchemish: { x: 1115, y: 442, scale: 0.96 },
-  assyria: { x: 1295, y: 488, scale: 1.0 },
+  assyria: { x: 1225, y: 488, scale: 1.0 },
   pi_ramesses: { x: 802, y: 650, scale: 1.12 },
 };
 

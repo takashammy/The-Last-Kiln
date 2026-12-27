@@ -80,7 +80,9 @@ function CylinderSealButton({
     <button
       type="button"
       id={id}
-      className={signed ? 'btn-subtle' : 'btn-seal-action seal-roll-btn'}
+      className={signed ? 'btn-subtle seal-roll-btn' : 'btn-seal-action seal-roll-btn'}
+      data-rolling={progress > 0 ? 'true' : 'false'}
+      data-signed={signed ? 'true' : 'false'}
       disabled={disabled}
       onPointerDown={(e) => {
         if (e.button === 0) beginHold();
@@ -318,15 +320,8 @@ export function PalaceDecreesStage() {
                 key={d.id}
                 className="decree-card"
                 data-signed={signedThisTurn}
-                style={
-                  isSignature
-                    ? {
-                        borderColor: 'var(--bronze-600)',
-                        background:
-                          'linear-gradient(160deg, color-mix(in srgb, var(--bronze-100, #efe4c8) 65%, var(--surface-panel)) 0%, var(--surface-panel) 100%)',
-                      }
-                    : undefined
-                }
+                data-signature={isSignature ? 'true' : 'false'}
+                data-used={signedThisTurn || alreadyUsedOnce ? 'true' : 'false'}
               >
                 <div>
                   <div

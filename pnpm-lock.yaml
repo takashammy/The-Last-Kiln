@@ -30,6 +30,18 @@ importers:
 
   packages/client:
     dependencies:
+      '@fontsource/cinzel':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/cinzel-decorative':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/cormorant-garamond':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/cormorant-sc':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@last-kiln/sim':
         specifier: workspace:*
         version: link:../sim
@@ -458,6 +470,18 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/cinzel-decorative@6.0.0':
+    resolution: {integrity: sha512-egddQaW0+D90BYh5sti4DsCSnBy1ZbZh0wUkJ6HcasmXBlaHrsMDGcWzVH2hSP8x5XAyDKq0BLaYhyGjNEdnNg==}
+
+  '@fontsource/cinzel@6.0.0':
+    resolution: {integrity: sha512-YiiMP0y+paE2QgqhYfGMp9GYe9k1r4tk8IUnrlHURlxZkTNb2p55YbbwgpM2tTqAHMepcXtybSLISQK5MlJy4w==}
+
+  '@fontsource/cormorant-garamond@6.0.0':
+    resolution: {integrity: sha512-QP43gztMWdw9m3bNlbarp7CtWWlxvouDrgbllJzhAJcdYcOPLmouwfDQqMuB9barHXmXBXWvXedTz1dKzoviqQ==}
+
+  '@fontsource/cormorant-sc@6.0.0':
+    resolution: {integrity: sha512-KXc4udaSpGfI9ROp9YHoM9IJMexfWpJl3PIzORGr8RhpB8OQT5AZ6YbPIc4uSsg8iywOJKGA14SCNX0IYF5qdw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1329,6 +1353,14 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/cinzel-decorative@6.0.0': {}
+
+  '@fontsource/cinzel@6.0.0': {}
+
+  '@fontsource/cormorant-garamond@6.0.0': {}
+
+  '@fontsource/cormorant-sc@6.0.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

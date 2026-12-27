@@ -72,6 +72,7 @@ export function App() {
       era={screen === 'title' ? 'bronze_collapse' : game.era}
       kilnFlashing={kilnFlashing}
       enabled={lighting25D}
+      lockProjection={screen === 'playing' && game.phase === 'relief_map'}
     />
   );
 
@@ -104,6 +105,7 @@ export function App() {
       {backdrop}
       <div
         className="desk-shell"
+        data-phase={game.phase}
         data-literacy-tier={literacyTier}
         data-archivist-clarity={archivistClarity}
         data-writing-script={game.writingScript}

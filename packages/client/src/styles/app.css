@@ -1347,4 +1347,619 @@
     z-index: 0;
     mix-blend-mode: screen;
   }
+
+  /* =========================================================================
+     PHASE 6: FULL VISUAL & UI REVAMP — CARVED ARTWORK, CHISELED FONTS &
+     TRUE SINGLE-ROOM FULL-SCREEN WAR-TABLE RELIEF MAP
+     ========================================================================= */
+
+  /* 1. Classical Chiseled Stone & Manuscript Typography */
+  .folio-title {
+    font-family: var(--font-hero);
+    letter-spacing: 0.06em;
+    color: var(--ink-900);
+    text-shadow:
+      0 1px 0 rgb(255 248 232 / 0.85),
+      0 2px 6px rgb(38 27 18 / 0.16);
+  }
+
+  .archive-brand h1,
+  .panel-title,
+  .tablet-title,
+  .display-font {
+    font-family: var(--font-display);
+    text-shadow: 0 1px 0 rgb(255 248 232 / 0.65);
+  }
+
+  .tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0.03em;
+  }
+
+  .tablet-prose {
+    font-family: var(--font-prose);
+    font-size: 1.18rem;
+    font-weight: 500;
+    line-height: 1.62;
+    color: var(--ink-900);
+  }
+
+  .tablet-prose::first-letter {
+    font-family: var(--font-hero);
+    font-size: 2.35rem;
+    line-height: 0.88;
+    float: inline-start;
+    padding-inline-end: 7px;
+    padding-block-start: 4px;
+    color: var(--clay-baked);
+    text-shadow: 0 1px 0 rgb(255 244 224 / 0.7);
+  }
+
+  /* 2. Carved Limestone Header Beam (Replaces flat HTML bar) */
+  .archive-header {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(246 239 224 / 0.62) 0%, rgb(232 220 198 / 0.72) 100%),
+      var(--ui-beam-intact);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border-block-end: none;
+    padding-block: 12px;
+    padding-inline: 22px;
+    filter: drop-shadow(0 6px 14px rgb(18 12 8 / 0.34));
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .archive-header[data-literacy-tier='2'] {
+    background-image:
+      linear-gradient(180deg, rgb(240 230 212 / 0.56) 0%, rgb(220 205 180 / 0.68) 100%),
+      var(--ui-beam-cracked);
+  }
+
+  .archive-header[data-literacy-tier='1'] {
+    background-image:
+      linear-gradient(180deg, rgb(226 210 190 / 0.55) 0%, rgb(196 176 154 / 0.68) 100%),
+      var(--ui-beam-scorched);
+  }
+
+  .resource-cell {
+    background: rgb(247 240 226 / 0.62);
+    border: 1px solid rgb(166 119 46 / 0.38);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 rgb(255 250 238 / 0.72);
+    padding: 4px 10px 4px 6px;
+  }
+
+  .resource-bowl-slot {
+    inline-size: 32px;
+    block-size: 32px;
+    border: none;
+    background-color: transparent;
+    background-image: var(--ui-bowl-intact);
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    box-shadow: none;
+  }
+
+  .resource-cell[data-severity='crit'] .resource-bowl-slot {
+    background-image: var(--ui-bowl-cracked);
+  }
+
+  /* 3. Sculpted Irregular Clay Tablet (Zero flat rectangle!) */
+  .clay-tablet {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(245 232 208 / 0.58) 0%, rgb(232 213 182 / 0.66) 100%),
+      var(--ui-tablet-intact);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 12px 24px rgb(20 12 8 / 0.42));
+    padding: 34px 40px 36px;
+  }
+
+  .clay-tablet[data-wear='chipped'] {
+    background-image:
+      linear-gradient(180deg, rgb(242 226 200 / 0.54) 0%, rgb(224 202 170 / 0.66) 100%),
+      var(--ui-tablet-chipped);
+  }
+
+  .clay-tablet[data-wear='charred'] {
+    background-image:
+      linear-gradient(180deg, rgb(232 212 188 / 0.62) 0%, rgb(208 182 154 / 0.72) 100%),
+      var(--ui-tablet-charred);
+  }
+
+  /* Emerald Museum Felt Tray (Courier Basket) */
+  .felt-tray-panel {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(246 239 224 / 0.84) 0%, rgb(234 224 202 / 0.88) 100%),
+      var(--ui-felt-tray);
+    background-size: 100% 100%;
+    border: 2px solid rgb(166 119 46 / 0.68);
+    box-shadow:
+      inset 0 0 0 2px rgb(30 73 66 / 0.22),
+      0 10px 24px rgb(18 12 8 / 0.34);
+  }
+
+  /* 4. Carved Limestone & Gold Decree Plaques + Wet Clay Seal Strips */
+  .decree-card {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(248 242 228 / 0.56) 0%, rgb(236 226 206 / 0.68) 100%),
+      var(--ui-decree-normal);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 6px 14px rgb(20 14 10 / 0.28));
+    padding: 20px 22px 22px;
+  }
+
+  .decree-card[data-signature='true'] {
+    background-image:
+      linear-gradient(180deg, rgb(252 246 230 / 0.52) 0%, rgb(239 225 195 / 0.64) 100%),
+      var(--ui-decree-signature);
+  }
+
+  .decree-card[data-used='true'] {
+    background-image:
+      linear-gradient(180deg, rgb(235 222 204 / 0.58) 0%, rgb(216 196 172 / 0.7) 100%),
+      var(--ui-decree-used);
+  }
+
+  .seal-roll-btn {
+    background-color: transparent !important;
+    background-image: var(--ui-clay-strip-blank) !important;
+    background-size: 100% 100% !important;
+    background-repeat: no-repeat !important;
+    border: none !important;
+    color: #fff6e4 !important;
+    text-shadow: 0 1px 3px rgb(24 12 6 / 0.88);
+    min-block-size: 42px;
+    padding: 8px 14px;
+    filter: drop-shadow(0 3px 6px rgb(22 12 8 / 0.35));
+  }
+
+  .seal-roll-btn[data-rolling='true'] {
+    background-image: var(--ui-clay-strip-rolling) !important;
+  }
+
+  .seal-roll-btn[data-signed='true'] {
+    background-image: var(--ui-clay-strip-stamped) !important;
+    color: #f6e7cc !important;
+  }
+
+  /* 5. Sculpted Bronze Buttons, Carved Stone Tabs & Hammered Progress Bars */
+  .btn-primary-cta,
+  .kiln-btn {
+    background-color: transparent;
+    background-image: var(--ui-btn-primary-rest);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    color: #fff5df;
+    text-shadow: 0 1px 3px rgb(26 14 8 / 0.9);
+    min-block-size: 40px;
+    padding: 9px 22px;
+    filter: drop-shadow(0 4px 10px rgb(18 10 6 / 0.38));
+  }
+
+  .btn-primary-cta:hover:not(:disabled),
+  .kiln-btn:hover:not(:disabled) {
+    background-color: transparent;
+    background-image: var(--ui-btn-primary-hover);
+    color: #fffaf0;
+    box-shadow: none;
+    filter: drop-shadow(0 5px 14px rgb(217 104 58 / 0.45));
+  }
+
+  .btn-primary-cta:active:not(:disabled),
+  .kiln-btn:active:not(:disabled) {
+    background-image: var(--ui-btn-primary-pressed);
+    transform: translateY(1px);
+  }
+
+  .btn-subtle,
+  .seg-btn {
+    background-color: transparent;
+    background-image: var(--ui-btn-secondary-rest);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    color: var(--ink-900);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+    padding: 6px 14px;
+    filter: drop-shadow(0 2px 4px rgb(20 14 10 / 0.22));
+  }
+
+  .btn-subtle:hover:not(:disabled),
+  .seg-btn:hover:not(:disabled) {
+    background-image: var(--ui-btn-secondary-hover);
+    color: #fff5df;
+    text-shadow: 0 1px 2px rgb(18 12 8 / 0.85);
+    box-shadow: none;
+  }
+
+  .btn-subtle[aria-pressed='true'],
+  .seg-btn[aria-pressed='true'] {
+    background-color: transparent;
+    background-image: var(--ui-btn-primary-rest);
+    color: #fff5df;
+    text-shadow: 0 1px 2px rgb(18 12 8 / 0.85);
+    border: none;
+  }
+
+  .subtab-btn {
+    background-color: transparent;
+    background-image: var(--ui-tab-inactive);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    color: var(--ink-900);
+    padding: 9px 22px;
+    min-block-size: 38px;
+    filter: drop-shadow(0 3px 8px rgb(18 12 8 / 0.3));
+  }
+
+  .subtab-btn[aria-selected='true'] {
+    background-color: transparent;
+    background-image: var(--ui-tab-active);
+    color: var(--ink-900);
+    text-shadow: 0 1px 0 rgb(255 248 232 / 0.8);
+    border: none;
+  }
+
+  .stability-bar-track {
+    block-size: 12px;
+    background-color: transparent;
+    background-image: var(--ui-bar-track);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    padding: 2px 4px;
+  }
+
+  .stability-bar-fill {
+    block-size: 100%;
+    background-color: transparent;
+    background-image: var(--ui-bar-verdigris);
+    background-size: 100% 100%;
+    border-radius: 1px;
+  }
+
+  .stability-bar-fill[data-low='true'] {
+    background-image: var(--ui-bar-bronze);
+    filter: saturate(1.35) hue-rotate(-18deg);
+  }
+
+  /* Sculpted Bronze-in-Stone Steppers & Physical Sliding Stone Toggles */
+  .stepper-btn-minus,
+  .stepper-btn-plus {
+    inline-size: 32px;
+    block-size: 32px;
+    min-block-size: 32px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 2px 4px rgb(18 12 8 / 0.35));
+  }
+
+  .stepper-btn-minus {
+    background-image: var(--ui-stepper-minus);
+  }
+
+  .stepper-btn-plus {
+    background-image: var(--ui-stepper-plus);
+  }
+
+  .stepper-btn-minus:disabled,
+  .stepper-btn-plus:disabled {
+    background-image: var(--ui-stepper-locked);
+    opacity: 0.7;
+  }
+
+  .stone-toggle-btn {
+    inline-size: 52px;
+    block-size: 30px;
+    min-block-size: 30px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    background-image: var(--ui-toggle-off);
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 2px 5px rgb(18 12 8 / 0.36));
+  }
+
+  .stone-toggle-btn[aria-pressed='true'] {
+    background-image: var(--ui-toggle-on);
+  }
+
+  .stone-toggle-btn:disabled {
+    background-image: var(--ui-toggle-locked);
+    opacity: 0.72;
+  }
+
+  .carved-select {
+    inline-size: 100%;
+    padding: 5px 10px;
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-900);
+    background: rgb(245 237 220 / 0.92);
+    border: 1.5px solid var(--bronze-500);
+    border-radius: 3px;
+  }
+
+  /* 6. Ragged-Edge Papyrus & Red-Clay Hover Tooltips + Carved Modals */
+  .map-inspect-card {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(249 242 224 / 0.45) 0%, rgb(238 225 198 / 0.55) 100%),
+      var(--ui-tooltip-standard);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    color: var(--ink-900);
+    padding: 18px 22px 20px;
+    max-inline-size: 300px;
+    filter: drop-shadow(0 10px 22px rgb(18 12 8 / 0.48));
+    z-index: 25;
+  }
+
+  .map-inspect-card[data-warning='true'] {
+    background-image:
+      linear-gradient(180deg, rgb(248 228 214 / 0.5) 0%, rgb(236 206 188 / 0.6) 100%),
+      var(--ui-tooltip-warning);
+  }
+
+  dialog:modal {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(248 242 228 / 0.74) 0%, rgb(238 226 204 / 0.8) 100%),
+      var(--ui-frame-modal);
+    background-size: 100% 100%;
+    border: none;
+    box-shadow: none;
+    filter: drop-shadow(0 20px 44px rgb(12 8 5 / 0.6));
+    padding: 20px 24px;
+  }
+
+  /* 7. TRUE SINGLE-ROOM FULL-SCREEN WAR-TABLE RELIEF MAP (Zero Frame-in-Frame!) */
+  .relief-map-fullscreen-layer {
+    position: fixed;
+    inset: 0;
+    inline-size: 100vw;
+    block-size: 100dvh;
+    z-index: auto;
+    pointer-events: none;
+  }
+
+  .relief-map-fullscreen-svg {
+    position: relative;
+    z-index: 1;
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    pointer-events: none;
+  }
+
+  .map-inspect-card[data-fullscreen='true'] {
+    position: fixed;
+    z-index: 50;
+  }
+
+  .desk-shell[data-phase='relief_map'] {
+    pointer-events: none;
+    max-inline-size: 100%;
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+
+  .desk-shell[data-phase='relief_map'] .archive-header,
+  .desk-shell[data-phase='relief_map'] .phase-footer,
+  .desk-shell[data-phase='relief_map'] .pillar-rail-panel,
+  .desk-shell[data-phase='relief_map'] .right-tray,
+  .desk-shell[data-phase='relief_map'] .war-table-subtabs,
+  .desk-shell[data-phase='relief_map'] .war-table-dock,
+  .desk-shell[data-phase='relief_map'] .court-sheet {
+    pointer-events: auto;
+  }
+
+  .desk-shell[data-phase='relief_map'] .desk-workspace {
+    grid-template-columns: 224px minmax(0, 1fr) 264px;
+    align-items: stretch;
+    min-block-size: 0;
+    overflow: hidden;
+    padding-block: 8px;
+    padding-inline: 14px;
+    pointer-events: none;
+  }
+
+  .desk-shell[data-phase='relief_map'] .pillar-rail-panel,
+  .desk-shell[data-phase='relief_map'] .right-tray {
+    max-block-size: 100%;
+    overflow-y: auto;
+  }
+
+  @media (max-width: 1440px) {
+    .desk-shell[data-phase='relief_map'] .desk-workspace {
+      grid-template-columns: 204px minmax(0, 1fr) 232px;
+      padding-inline: 10px;
+    }
+
+    .map-floating-controls {
+      inset-inline-start: 218px;
+      inset-block-end: 126px;
+      font-size: 0.72rem;
+      gap: 8px;
+    }
+  }
+
+  .desk-shell[data-phase='relief_map'] #main-stage {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    pointer-events: none;
+  }
+
+  .war-table-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    min-block-size: 0;
+    pointer-events: none;
+  }
+
+  .war-table-subtabs {
+    justify-content: center;
+    margin-block-end: 0;
+    position: relative;
+    z-index: 12;
+  }
+
+  .court-sheet {
+    position: relative;
+    z-index: 14;
+    margin-block-start: 10px;
+    max-inline-size: 1040px;
+    inline-size: 100%;
+    margin-inline: auto;
+    max-block-size: calc(100dvh - 200px);
+    overflow-y: auto;
+  }
+
+  .map-floating-controls {
+    position: fixed;
+    inset-inline-start: 248px;
+    inset-block-end: 132px;
+    z-index: 18;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    background: rgb(28 20 14 / 0.84);
+    border: 1px solid rgb(199 153 72 / 0.55);
+    color: #f3ede0;
+    font-size: 0.76rem;
+    box-shadow: 0 6px 18px rgb(12 8 5 / 0.42);
+  }
+
+  .war-table-dock {
+    position: relative;
+    z-index: 15;
+    inline-size: 100%;
+    max-inline-size: 980px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-block-start: auto;
+  }
+
+  .war-table-drawer {
+    margin-block-end: 4px;
+  }
+
+  .war-table-dock-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 8px 18px;
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(246 239 224 / 0.68) 0%, rgb(228 214 190 / 0.78) 100%),
+      var(--ui-beam-intact);
+    background-size: 100% 100%;
+    filter: drop-shadow(0 8px 20px rgb(14 9 6 / 0.45));
+  }
+
+  .dock-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dock-label {
+    font-family: var(--font-display);
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-700);
+  }
+
+  .dock-select {
+    inline-size: auto;
+    max-inline-size: 215px;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+  }
+
+  .dock-count {
+    min-inline-size: 18px;
+    text-align: center;
+    font-size: 0.94rem;
+    color: var(--ink-900);
+  }
+
+  .dock-staged-badge {
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: var(--clay-baked);
+    color: #fff6e4;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+
+  .phase-footer {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(244 236 220 / 0.72) 0%, rgb(226 212 188 / 0.82) 100%),
+      var(--ui-beam-intact);
+    background-size: 100% 100%;
+    border-block-start: none;
+    padding: 10px 20px;
+    filter: drop-shadow(0 -4px 14px rgb(18 12 8 / 0.28));
+  }
+
+  .phase-step-pill {
+    background-color: transparent;
+    background-image: var(--ui-tab-inactive);
+    background-size: 100% 100%;
+    border: none;
+    color: var(--ink-700);
+    padding: 6px 14px;
+    font-weight: 600;
+  }
+
+  .phase-step-pill[data-current='true'] {
+    background-color: transparent;
+    background-image: var(--ui-tab-active);
+    color: var(--ink-900);
+    font-weight: 700;
+  }
 }

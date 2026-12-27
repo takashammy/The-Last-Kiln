@@ -68,20 +68,19 @@ export function KilnDeskStage() {
   const headerRelief = active
     ? resolveDispatchHeaderSprite(active.seal, active.chainTag, active.highlightResources)
     : null;
-  const tabletWear = getUiSprite(
+  const wearState =
     isGhostLetter || literacyTier <= 1
-      ? 'tablet_charred'
+      ? 'charred'
       : literacyTier === 2
-        ? 'tablet_chipped'
-        : 'tablet_intact',
-  );
+        ? 'chipped'
+        : 'intact';
   const crackWeb = isGhostLetter || literacyTier <= 2 ? getFxSprite('fx_crack_web') : null;
 
   return (
     <section aria-label="Phase 1: The Kiln Desk — Incoming Clay Dispatches">
       <div className="stepper-row" style={{ marginBlockEnd: '10px' }}>
-        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-          Read incoming cuneiform dispatches & impress your reply seal before allocating shipments.
+        <div style={{ fontSize: '0.94rem', color: 'var(--ink-900)', textShadow: '0 1px 0 rgb(255 248 232 / 0.7)' }}>
+          Read incoming cuneiform dispatches &amp; impress your reply seal before allocating shipments.
         </div>
         <button
           type="button"
@@ -104,26 +103,17 @@ export function KilnDeskStage() {
             {active ? (
               <article
                 className="clay-tablet"
-                style={{ overflow: 'hidden' }}
+                data-wear={wearState}
                 onMouseEnter={() => setHighlights(active.highlightNodes, active.highlightResources)}
                 onMouseLeave={() => setHighlights([], [])}
               >
-                {tabletWear && (
-                  <img
-                    src={tabletWear}
-                    alt=""
-                    aria-hidden="true"
-                    className="decay-texture-layer"
-                    style={{ opacity: isGhostLetter || literacyTier <= 1 ? 0.24 : literacyTier === 2 ? 0.16 : 0.08 }}
-                  />
-                )}
                 {crackWeb && (
                   <img
                     src={crackWeb}
                     alt=""
                     aria-hidden="true"
                     className="decay-crack-layer"
-                    style={{ opacity: isGhostLetter || literacyTier <= 1 ? 0.34 : 0.18 }}
+                    style={{ opacity: isGhostLetter || literacyTier <= 1 ? 0.3 : 0.16 }}
                   />
                 )}
                 {headerRelief && (
@@ -136,7 +126,7 @@ export function KilnDeskStage() {
                     />
                   </div>
                 )}
-                <div className="tablet-header" style={{ flexDirection: 'column', gap: '8px' }}>
+                <div className="tablet-header" style={{ flexDirection: 'column', gap: '8px', position: 'relative', zIndex: 1 }}>
                   <div className="stepper-row" style={{ inlineSize: '100%' }}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                       <div className="decree-kicker">
@@ -154,7 +144,7 @@ export function KilnDeskStage() {
                   </div>
 
                   <div className="tablet-sender">
-                    <SealMedallion seal={active.seal} size={44} />
+                    <SealMedallion seal={active.seal} size={46} />
                     <div>
                       <h2 className="tablet-title">{active.title}</h2>
                       <div className="tablet-meta">
@@ -164,15 +154,17 @@ export function KilnDeskStage() {
                   </div>
                 </div>
 
-                <p className="tablet-prose">{renderEmphasizedProse(active.body)}</p>
+                <p className="tablet-prose" style={{ position: 'relative', zIndex: 1 }}>
+                  {renderEmphasizedProse(active.body)}
+                </p>
 
                 {active.oralRumorNote && (
-                  <div className="oral-rumor-strip" role="note">
+                  <div className="oral-rumor-strip" role="note" style={{ position: 'relative', zIndex: 1 }}>
                     <strong>ORAL RUMOR (LITERACY T{game.pillars.literacy.tier}):</strong> {active.oralRumorNote}
                   </div>
                 )}
 
-                <div className="reply-seal-list" role="group" aria-label="Reply Seal Choices">
+                <div className="reply-seal-list" role="group" aria-label="Reply Seal Choices" style={{ position: 'relative', zIndex: 1 }}>
                   {active.choices.map((choice) => {
                     const chosen = active.answeredChoiceId === choice.id;
                     const locked = Boolean(active.answeredChoiceId);
@@ -201,7 +193,7 @@ export function KilnDeskStage() {
                               src={waxSprite}
                               alt=""
                               aria-hidden="true"
-                              style={{ inlineSize: '30px', blockSize: '30px', objectFit: 'contain', flexShrink: 0 }}
+                              style={{ inlineSize: '32px', blockSize: '32px', objectFit: 'contain', flexShrink: 0 }}
                             />
                           )}
                           <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -225,7 +217,7 @@ export function KilnDeskStage() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div className="panel-surface">
+            <div className="panel-surface felt-tray-panel">
               <div className="panel-header">
                 <h2 className="panel-title">Courier Basket ({game.activeDispatches.length})</h2>
                 <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>

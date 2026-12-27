@@ -50,6 +50,7 @@ uniform float uCollapse;
 uniform float uDecay;
 uniform float uRebirth;
 uniform float uKilnFlash;
+uniform float uLockProj;
 
 vec2 coverUv(vec2 uv, vec2 vp, vec2 tex) {
   float vpAspect = vp.x / max(1.0, vp.y);
@@ -64,8 +65,8 @@ vec2 coverUv(vec2 uv, vec2 vp, vec2 tex) {
 }
 
 void main() {
-  // Subtle damped mouse parallax + cover scaling (cleanly handles 16:9 and 21:9)
-  vec2 zoomed = (vUv - 0.5) * 0.982 + 0.5 + uParallax;
+  // Subtle damped mouse parallax + cover scaling (or 1:1 locked projection for full-screen Relief Map)
+  vec2 zoomed = mix((vUv - 0.5) * 0.982 + 0.5 + uParallax, vUv, step(0.5, uLockProj));
   vec2 uv = coverUv(zoomed, uViewport, uTexSize);
   uv = clamp(uv, vec2(0.002), vec2(0.998));
   // Flip Y for standard image coordinate space
@@ -158,6 +159,7 @@ export interface TabletopStage25DProps {
   era: CampaignEra;
   kilnFlashing: boolean;
   enabled?: boolean;
+  lockProjection?: boolean;
 }
 
 export function TabletopStage25D({
@@ -167,6 +169,7 @@ export function TabletopStage25D({
   era,
   kilnFlashing,
   enabled = true,
+  lockProjection = false,
 }: TabletopStage25DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -191,6 +194,7 @@ export function TabletopStage25D({
     decay: (4 - literacyTier) / 3,
     rebirth: era === 'iron_rebirth' ? 1 : 0,
     kilnFlash: kilnFlashing ? 1 : 0,
+    lockProj: lockProjection ? 1 : 0,
   });
 
   useEffect(() => {
@@ -199,8 +203,9 @@ export function TabletopStage25D({
       decay: (4 - literacyTier) / 3,
       rebirth: era === 'iron_rebirth' ? 1 : 0,
       kilnFlash: kilnFlashing ? 1 : 0,
+      lockProj: lockProjection ? 1 : 0,
     };
-  }, [globalCollapseIndex, literacyTier, era, kilnFlashing]);
+  }, [globalCollapseIndex, literacyTier, era, kilnFlashing, lockProjection]);
 
   useEffect(() => {
     if (!enabled || webglFailed || !pair) return;
@@ -273,6 +278,7 @@ export function TabletopStage25D({
     const uDecay = gl.getUniformLocation(prog, 'uDecay');
     const uRebirth = gl.getUniformLocation(prog, 'uRebirth');
     const uKilnFlash = gl.getUniformLocation(prog, 'uKilnFlash');
+    const uLockProj = gl.getUniformLocation(prog, 'uLockProj');
 
     const diffTex = createPlaceholderTexture(gl, [234, 226, 209, 255]);
     const normTex = createPlaceholderTexture(gl, [128, 128, 255, 255]);
@@ -388,6 +394,7 @@ export function TabletopStage25D({
       gl.uniform1f(uDecay, uniformsRef.current.decay);
       gl.uniform1f(uRebirth, uniformsRef.current.rebirth);
       gl.uniform1f(uKilnFlash, uniformsRef.current.kilnFlash);
+      gl.uniform1f(uLockProj, uniformsRef.current.lockProj);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       rafId = requestAnimationFrame(render);
