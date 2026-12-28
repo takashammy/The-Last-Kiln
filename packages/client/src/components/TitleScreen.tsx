@@ -63,15 +63,15 @@ export function TitleScreen() {
   return (
     <main className="title-folio">
       <header className="folio-hero-bar">
-        <div className="folio-hero-copy">
+        <div className="folio-hero-title-col">
           <div className="folio-kicker">HAVEN GAMES • LATE BRONZE AGE COLLAPSE (c. 1192–1168 BCE)</div>
           <h1 className="folio-title">THE LAST KILN</h1>
-          <p className="folio-lead">
-            Dismantle a Bronze Age palace piece by piece to survive the collapse. Trade arteries snap, Sea Peoples swell
-            from fallen neighbors, your Archive interface erodes as scribes vanish, and every decree bakes in clay for
-            archaeologists 3,000 years later.
-          </p>
         </div>
+        <p className="folio-lead">
+          Dismantle a Bronze Age palace piece by piece to survive the collapse. Trade arteries snap, Sea Peoples swell
+          from fallen neighbors, your Archive interface erodes as scribes vanish, and every decree bakes in clay for
+          archaeologists 3,000 years later.
+        </p>
         <div className="folio-hero-actions">
           {hasSavedGame && savedGame.phase !== 'epilogue' && (
             <button
