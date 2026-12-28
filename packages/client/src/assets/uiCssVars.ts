@@ -39,6 +39,12 @@ const UI_VAR_MAP: ReadonlyArray<readonly [string, string]> = [
   ['--ui-bowl-intact', 'bowl_intact'],
   ['--ui-bowl-chipped', 'bowl_chipped'],
   ['--ui-bowl-cracked', 'bowl_cracked'],
+  ['--ui-panel-rail-stele', 'panel_rail_stele'],
+  ['--ui-panel-parchment', 'panel_parchment_card'],
+  ['--ui-panel-kiln-slate', 'panel_kiln_slate'],
+  ['--ui-panel-clay-large', 'panel_clay_tablet_large'],
+  ['--ui-panel-decree-limestone', 'panel_decree_limestone'],
+  ['--ui-panel-bronze-wide', 'panel_bronze_plaque_wide'],
 ];
 
 /**

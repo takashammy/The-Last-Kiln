@@ -2724,4 +2724,462 @@
   .kingdom-name-text {
     font-size: 0.83rem;
   }
+
+  /* ==========================================================================
+     100% PAINTED ARTWORK ASSETS — ZERO HTML BOXES, ALL TEXT INSIDE SLATES
+     ========================================================================== */
+
+  /* Remove any square wash/halo from clay tablets & decree plaques; use spacious thin-rimmed plates */
+  .clay-tablet,
+  .clay-tablet[data-wear='intact'],
+  .clay-tablet[data-wear='chipped'],
+  .clay-tablet[data-wear='charred'] {
+    background-color: transparent;
+    background-image: var(--ui-panel-clay-large);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 36px 46px 38px;
+    filter: drop-shadow(0 14px 28px rgb(16 10 6 / 0.56));
+  }
+
+  .clay-tablet[data-wear='chipped'] {
+    filter: drop-shadow(0 14px 28px rgb(16 10 6 / 0.56)) sepia(0.14) contrast(1.04);
+  }
+
+  .clay-tablet[data-wear='charred'] {
+    filter: drop-shadow(0 14px 28px rgb(10 6 3 / 0.72)) brightness(0.84) contrast(1.12);
+  }
+
+  /* Dispatch reply choices: real frayed papyrus strips sitting cleanly inside the clay basin */
+  .reply-seal-btn {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 11px 18px;
+    filter: drop-shadow(0 3px 6px rgb(24 14 6 / 0.34));
+  }
+
+  .reply-seal-btn:hover:not(:disabled) {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    filter: drop-shadow(0 5px 10px rgb(24 14 6 / 0.45)) brightness(1.04);
+    transform: translateY(-1px);
+  }
+
+  .reply-seal-btn[data-chosen='true'] {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    color: #fff6e2;
+  }
+
+  .reply-seal-btn[data-chosen='true'] .reply-seal-label,
+  .reply-seal-btn[data-chosen='true'] .reply-seal-stakes {
+    color: #fff3d6;
+  }
+
+  /* Left Pillar Rail: Tall Arched Carved Limestone Stele + 5 Papyrus Pillar Cards */
+  .pillar-rail-panel {
+    background-color: transparent;
+    background-image: var(--ui-panel-rail-stele);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+    padding: 26px 18px 20px;
+    filter: drop-shadow(0 10px 24px rgb(14 9 5 / 0.52));
+  }
+
+  .pillar-card {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 7px 12px;
+    filter: drop-shadow(0 2px 5px rgb(22 14 8 / 0.22));
+  }
+
+  /* Right Sidebar: Frayed Papyrus Cards + Dark Basalt Riveted Royal Kiln Slate */
+  .right-tray .panel-surface {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+    padding: 16px 20px !important;
+    filter: drop-shadow(0 8px 20px rgb(14 9 5 / 0.46));
+  }
+
+  .kiln-box {
+    background-color: transparent;
+    background-image: var(--ui-panel-kiln-slate);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 18px 22px 20px !important;
+    filter: drop-shadow(0 10px 24px rgb(10 6 3 / 0.6));
+  }
+
+  #btn-open-archive-drawer {
+    background-color: transparent !important;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none !important;
+    padding: 7px 16px !important;
+    color: #fff2d4 !important;
+    text-shadow: 0 1px 2px rgb(10 5 2 / 0.9);
+  }
+
+  /* Courier Basket & Dispatch Tabs + Map Inset */
+  .felt-tray-panel {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 16px 20px;
+    filter: drop-shadow(0 8px 20px rgb(14 9 5 / 0.44));
+  }
+
+  .dispatch-tab-btn {
+    background-color: transparent;
+    background-image: var(--ui-panel-decree-limestone);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 10px 14px;
+    filter: drop-shadow(0 2px 5px rgb(18 12 6 / 0.24));
+  }
+
+  .dispatch-tab-btn[data-active='true'] {
+    background-image: var(--ui-panel-decree-limestone);
+    filter: drop-shadow(0 3px 8px rgb(140 62 24 / 0.55)) brightness(1.04);
+  }
+
+  .carved-map-inset {
+    background-color: transparent;
+    background-image: var(--ui-panel-kiln-slate);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 14px 16px 16px;
+    filter: drop-shadow(0 10px 24px rgb(10 6 3 / 0.55));
+  }
+
+  .kiln-desk-caption {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    padding: 7px 22px;
+    filter: drop-shadow(0 4px 10px rgb(12 6 3 / 0.45));
+  }
+
+  /* Phase 3 Palace Decrees: Spacious Chiseled Limestone Plaques — ZERO Halo, 100% Text Inside! */
+  .decrees-hall-header {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 14px 24px;
+    filter: drop-shadow(0 6px 16px rgb(14 9 5 / 0.4));
+  }
+
+  .decree-card,
+  .decree-card[data-signature='true'] {
+    background-color: transparent;
+    background-image: var(--ui-panel-decree-limestone);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 24px 28px 22px;
+    filter: drop-shadow(0 8px 18px rgb(14 9 5 / 0.42));
+  }
+
+  .decree-card[data-used='true'] {
+    background-color: transparent;
+    background-image: var(--ui-decree-used);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 24px 28px 22px;
+    filter: drop-shadow(0 6px 14px rgb(14 9 5 / 0.35));
+  }
+
+  /* Title Screen: Grand Dark Basalt Folio + Frayed Papyrus Kingdom Cards & Setup Band */
+  .title-folio {
+    background-color: transparent;
+    background-image: var(--ui-panel-kiln-slate);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+    padding: 34px 48px 32px;
+    filter: drop-shadow(0 18px 46px rgb(8 4 2 / 0.72));
+  }
+
+  .kingdom-card,
+  .kingdom-card[aria-pressed='true'] {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 16px 18px 14px;
+    filter: drop-shadow(0 6px 16px rgb(8 4 2 / 0.45));
+  }
+
+  .kingdom-card[aria-pressed='true'] {
+    filter: drop-shadow(0 0 12px rgb(224 168 72 / 0.75)) drop-shadow(0 8px 18px rgb(8 4 2 / 0.55)) brightness(1.04);
+  }
+
+  .title-setup-band {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 18px 26px;
+    filter: drop-shadow(0 6px 18px rgb(8 4 2 / 0.45));
+  }
+
+  .title-roadmap-disclosure {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    padding: 9px 24px;
+    filter: drop-shadow(0 4px 12px rgb(8 4 2 / 0.45));
+  }
+
+  /* ALL Remaining Panels (Drawers, Court Cards, Reckoning, Epilogue) -> Papyrus / Limestone */
+  .panel-surface,
+  .triage-box,
+  .district-card,
+  .minister-card,
+  .stance-btn {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    filter: drop-shadow(0 5px 14px rgb(14 9 5 / 0.34));
+  }
+
+  /* ALL Buttons, Tabs, Pills & Dropdowns -> Real Painted Bronze & Papyrus Plates (ZERO CSS Gradients!) */
+  .btn-primary-cta,
+  .kiln-btn {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 10px 28px;
+    min-block-size: 42px;
+    color: #fff6e2;
+    text-shadow: 0 1px 3px rgb(10 5 2 / 0.92);
+    filter: drop-shadow(0 4px 10px rgb(10 5 2 / 0.5));
+  }
+
+  .btn-primary-cta:hover:not(:disabled),
+  .kiln-btn:hover:not(:disabled) {
+    background-image: var(--ui-panel-bronze-wide);
+    filter: drop-shadow(0 6px 14px rgb(10 5 2 / 0.6)) brightness(1.12);
+  }
+
+  .btn-primary-cta:disabled,
+  .kiln-btn:disabled {
+    background-image: var(--ui-panel-bronze-wide);
+    filter: grayscale(0.55) brightness(0.75);
+    opacity: 0.78;
+  }
+
+  .btn-dismantle {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 3px 12px;
+    min-block-size: 22px;
+    color: #ffe8c4;
+    text-shadow: 0 1px 2px rgb(10 4 2 / 0.9);
+    filter: drop-shadow(0 2px 4px rgb(14 6 3 / 0.38));
+  }
+
+  .btn-dismantle:hover:not(:disabled) {
+    background-image: var(--ui-panel-bronze-wide);
+    filter: drop-shadow(0 3px 6px rgb(14 6 3 / 0.5)) brightness(1.15);
+  }
+
+  .header-controls .btn-subtle,
+  .btn-subtle,
+  .seg-btn {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 6px 14px;
+    color: var(--ink-900);
+    filter: drop-shadow(0 2px 5px rgb(16 10 5 / 0.28));
+  }
+
+  .header-controls .btn-subtle:hover:not(:disabled),
+  .btn-subtle:hover:not(:disabled),
+  .seg-btn:hover:not(:disabled) {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    filter: drop-shadow(0 3px 7px rgb(16 10 5 / 0.38)) brightness(1.04);
+  }
+
+  .header-controls .btn-subtle[aria-pressed='true'],
+  .btn-subtle[aria-pressed='true'],
+  .seg-btn[aria-pressed='true'] {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    border: none;
+    box-shadow: none;
+    color: #fff6e2;
+    text-shadow: 0 1px 2px rgb(10 5 2 / 0.9);
+    filter: drop-shadow(0 3px 8px rgb(12 6 3 / 0.45));
+  }
+
+  .subtab-btn,
+  .phase-step-pill,
+  .map-corner-btn {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 7px 18px;
+    color: #f3e4c4;
+    text-shadow: 0 1px 2px rgb(10 5 2 / 0.9);
+    filter: drop-shadow(0 3px 8px rgb(12 6 3 / 0.4));
+  }
+
+  .subtab-btn[aria-selected='true'],
+  .phase-step-pill[data-current='true'] {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    border: none;
+    box-shadow: none;
+    color: #24180e;
+    text-shadow: none;
+    filter: drop-shadow(0 4px 10px rgb(14 8 4 / 0.45));
+  }
+
+  .map-floating-controls {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .resource-cell,
+  .meter-pill,
+  .archive-date-chip,
+  .risk-tag,
+  .transit-badge {
+    background-color: transparent;
+    background-image: var(--ui-panel-parchment);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 4px 10px;
+    filter: drop-shadow(0 1px 3px rgb(18 12 6 / 0.22));
+  }
+
+  .chain-pill {
+    background-color: transparent;
+    background-image: var(--ui-panel-bronze-wide);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+    padding: 3px 12px;
+    color: #fff3d8;
+  }
+
+  .carved-select {
+    background-color: transparent;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' stroke='%23462c12' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"),
+      var(--ui-panel-parchment);
+    background-repeat: no-repeat, no-repeat;
+    background-position: right 12px center, center;
+    background-size: 12px 8px, 100% 100%;
+    border: none;
+    box-shadow: none;
+    padding: 6px 30px 6px 14px;
+    filter: drop-shadow(0 2px 5px rgb(18 12 6 / 0.28));
+  }
+
+  /* Ensure top bar & footer beams show pure carved stone with no square wash */
+  .archive-header,
+  .phase-footer,
+  .war-table-dock-bar {
+    background-color: transparent;
+    background-image: var(--ui-beam-intact);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    border: none;
+    box-shadow: none;
+  }
+
+  /* Final zero-scrollbar spacing precision for Title Screen, Phase 2 Rail, and Courier Basket */
+  .title-folio {
+    max-inline-size: 1380px;
+    padding: 24px 44px 22px;
+    gap: 8px;
+  }
+
+  .desk-shell[data-phase='relief_map'] .pillar-rail-panel {
+    padding: 14px 14px 12px;
+  }
+
+  .desk-shell[data-phase='relief_map'] .pillar-list {
+    gap: 4px;
+  }
+
+  .desk-shell[data-phase='relief_map'] .pillar-card {
+    padding: 5px 10px;
+  }
+
+  .dispatch-tab-btn[data-active='true'] {
+    background-image: var(--ui-panel-parchment);
+  }
 }
