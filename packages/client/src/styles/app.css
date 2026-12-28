@@ -1962,4 +1962,766 @@
     color: var(--ink-900);
     font-weight: 700;
   }
+
+  /* ==========================================================================
+     STAGE 1 AAA UI POLISH — ZERO WEBSITE BOXES, CRISP FIT, SINGLE-SCREEN LOCK
+     ========================================================================== */
+
+  /* 1. Single-Screen Lock Across ALL Gameplay Phases (Pinned Header & Footer) */
+  .desk-shell {
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    overflow: hidden;
+  }
+
+  .desk-workspace {
+    min-block-size: 0;
+    overflow: hidden;
+    padding-block: 8px;
+    padding-inline: 14px;
+    gap: 12px;
+  }
+
+  #main-stage {
+    min-block-size: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(166 119 46 / 0.55) transparent;
+    padding-inline-end: 2px;
+  }
+
+  .desk-shell[data-phase='relief_map'] #main-stage {
+    overflow: hidden;
+  }
+
+  /* 2. Single-Row Consistent Top Archive Bar (Never Wraps to 2 Rows on Desktop) */
+  .archive-header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 6px 14px;
+    min-block-size: 56px;
+    max-block-size: 62px;
+  }
+
+  .archive-brand {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .archive-brand h1 {
+    font-size: 0.94rem;
+    line-height: 1.05;
+  }
+
+  .archive-date-chip {
+    padding: 3px 8px;
+    font-size: 0.78rem;
+    background: rgb(38 27 18 / 0.1);
+    border: 1px solid rgb(166 119 46 / 0.45);
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .resource-strip {
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .resource-cell {
+    padding: 2px 7px 2px 3px;
+    background: rgb(246 239 224 / 0.52);
+    border: 1px solid rgb(166 119 46 / 0.35);
+    border-radius: 4px;
+    gap: 4px;
+  }
+
+  .resource-name {
+    font-size: 0.62rem;
+  }
+
+  .resource-val {
+    font-size: 0.8rem;
+  }
+
+  .header-meters {
+    gap: 6px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .meter-pill {
+    padding: 3px 7px;
+    font-size: 0.74rem;
+    background: rgb(38 27 18 / 0.08);
+    border: 1px solid rgb(166 119 46 / 0.42);
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .header-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  /* Clean Bronze-Rimmed Utility Medallions (No Squished Stretched Plaque on "2.5D") */
+  .header-controls .btn-subtle,
+  .btn-subtle {
+    background-image: none;
+    background: linear-gradient(180deg, rgb(246 238 220 / 0.92) 0%, rgb(225 208 178 / 0.94) 100%);
+    border: 1.5px solid rgb(148 106 44 / 0.78);
+    box-shadow:
+      inset 0 1px 0 rgb(255 250 238 / 0.85),
+      inset 0 -1px 0 rgb(104 72 30 / 0.3),
+      0 2px 5px rgb(18 12 8 / 0.25);
+    border-radius: 4px;
+    color: var(--ink-900);
+    font-family: var(--font-display);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 4px 10px;
+    min-block-size: 28px;
+    white-space: nowrap;
+    filter: none;
+  }
+
+  .header-controls .btn-subtle:hover:not(:disabled),
+  .btn-subtle:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgb(252 245 228 / 0.98) 0%, rgb(235 218 186 / 0.98) 100%);
+    border-color: var(--bronze-500);
+  }
+
+  .header-controls .btn-subtle[aria-pressed='true'],
+  .btn-subtle[aria-pressed='true'] {
+    background: linear-gradient(180deg, #4b3421 0%, #2d1e12 100%);
+    color: #f6ead2;
+    border-color: #d4a857;
+  }
+
+  /* 3. Primary Bronze CTA & Kiln Buttons — Zero Text Spillover */
+  .btn-primary-cta,
+  .kiln-btn {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(48 28 16 / 0.28) 0%, rgb(28 16 9 / 0.36) 100%),
+      var(--ui-btn-primary-rest);
+    background-size: 100% 100%;
+    padding: 9px 26px;
+    min-block-size: 40px;
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+    color: #fff6e2;
+    text-shadow: 0 1px 3px rgb(10 6 3 / 0.9);
+    white-space: nowrap;
+  }
+
+  /* 4. High-Contrast Carved Tabs & Bottom Phase Stepper */
+  .subtab-bar {
+    gap: 8px;
+    margin-block-end: 6px;
+  }
+
+  .subtab-btn {
+    background-color: transparent;
+    background-image:
+      linear-gradient(180deg, rgb(32 22 14 / 0.72) 0%, rgb(22 15 10 / 0.78) 100%),
+      var(--ui-tab-inactive);
+    background-size: 100% 100%;
+    border: 1px solid rgb(199 153 72 / 0.45);
+    border-radius: 3px;
+    color: #efe2c6;
+    text-shadow: 0 1px 2px rgb(10 6 3 / 0.85);
+    padding: 6px 16px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .subtab-btn[aria-selected='true'] {
+    background-image:
+      linear-gradient(180deg, rgb(250 242 224 / 0.88) 0%, rgb(232 216 186 / 0.92) 100%),
+      var(--ui-tab-active);
+    border: 1.5px solid #b8863b;
+    color: #24180e;
+    text-shadow: 0 1px 0 rgb(255 250 236 / 0.7);
+    box-shadow: 0 3px 10px rgb(18 12 8 / 0.32);
+  }
+
+  .phase-footer {
+    padding: 7px 16px;
+    min-block-size: 52px;
+  }
+
+  .phase-step-pill {
+    background-image:
+      linear-gradient(180deg, rgb(36 25 16 / 0.76) 0%, rgb(24 17 11 / 0.82) 100%),
+      var(--ui-tab-inactive);
+    border: 1px solid rgb(184 134 59 / 0.38);
+    border-radius: 3px;
+    color: #e4d4b4;
+    text-shadow: 0 1px 2px rgb(10 6 3 / 0.75);
+    padding: 5px 12px;
+    font-size: 0.74rem;
+  }
+
+  .phase-step-pill[data-complete='true'] {
+    color: #b7d7cc;
+    border-color: rgb(61 122 110 / 0.65);
+  }
+
+  .phase-step-pill[data-current='true'] {
+    background-image:
+      linear-gradient(180deg, rgb(250 242 224 / 0.92) 0%, rgb(232 216 186 / 0.94) 100%),
+      var(--ui-tab-active);
+    border: 1.5px solid #a6772e;
+    color: #22160c;
+    text-shadow: none;
+    box-shadow: 0 2px 8px rgb(18 12 8 / 0.25);
+  }
+
+  /* 5. Kill Flat Cream "Website Boxes" on Sidebars & Panels — Warm Carved Stone & Bronze */
+  .pillar-rail-panel,
+  .right-tray .panel-surface {
+    background: linear-gradient(180deg, rgb(238 227 204 / 0.86) 0%, rgb(222 206 178 / 0.88) 100%);
+    backdrop-filter: blur(5px);
+    border: 1.5px solid rgb(156 112 48 / 0.65);
+    box-shadow:
+      inset 0 1px 0 rgb(255 250 236 / 0.65),
+      0 6px 18px rgb(18 12 8 / 0.34);
+    border-radius: 5px;
+  }
+
+  /* Compact Left Pillar Rail so all 5 Pillars fit cleanly with ZERO scrollbar at 810px */
+  .pillar-rail-panel {
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pillar-rail-panel .panel-header {
+    padding-block-end: 5px;
+    margin-block-end: 6px;
+  }
+
+  .pillar-list {
+    gap: 6px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .pillar-card {
+    padding: 6px 8px;
+    gap: 3px;
+    background: linear-gradient(180deg, rgb(246 238 220 / 0.72) 0%, rgb(229 214 188 / 0.78) 100%);
+    border: 1px solid rgb(146 108 56 / 0.45);
+    border-radius: 4px;
+    box-shadow: inset 0 1px 0 rgb(255 250 238 / 0.55);
+  }
+
+  .pillar-name {
+    font-size: 0.74rem;
+  }
+
+  .pillar-subtitle {
+    font-size: 0.74rem;
+    line-height: 1.2;
+  }
+
+  .pillar-foot {
+    font-size: 0.7rem;
+  }
+
+  /* Stamped Bronze/Terracotta Dismantle Seal (No Thin Red HTML Outline Box) */
+  .btn-dismantle {
+    background: linear-gradient(180deg, #8e3422 0%, #682014 100%);
+    color: #fae9d2;
+    border: 1px solid #c78b48;
+    border-radius: 3px;
+    padding: 2px 8px;
+    min-block-size: 20px;
+    font-family: var(--font-display);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    box-shadow: 0 1px 3px rgb(18 10 6 / 0.35);
+  }
+
+  .btn-dismantle:hover:not(:disabled) {
+    background: linear-gradient(180deg, #a63d28 0%, #7c2718 100%);
+    border-color: #e7c07b;
+  }
+
+  /* Stamped Wax/Bronze Tags (No Flat Gray/Blue HTML Pills) */
+  .risk-tag,
+  .transit-badge,
+  .chain-pill {
+    font-family: var(--font-display);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 2px;
+    border: 1px solid rgb(156 112 48 / 0.65);
+    background: linear-gradient(180deg, rgb(236 222 194 / 0.9) 0%, rgb(216 196 162 / 0.92) 100%);
+    color: #3a2614;
+    box-shadow: inset 0 1px 0 rgb(255 250 236 / 0.6);
+  }
+
+  .chain-pill {
+    background: linear-gradient(180deg, #3c5472 0%, #263952 100%);
+    border-color: #a68b5b;
+    color: #f4ebd8;
+  }
+
+  /* 6. Title Screen — Carved Translucent Folio Fitting Cleanly on ONE Screen */
+  .title-folio {
+    max-inline-size: 1320px;
+    margin-inline: auto;
+    margin-block: 0;
+    padding: 16px 22px 14px;
+    min-block-size: 100dvh;
+    max-block-size: 100dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    background: linear-gradient(180deg, rgb(24 17 12 / 0.68) 0%, rgb(28 20 14 / 0.78) 100%);
+    backdrop-filter: blur(6px);
+    border-inline: 1.5px solid rgb(199 153 72 / 0.45);
+    box-shadow: 0 0 60px rgb(10 6 3 / 0.65);
+    color: #f3e7d0;
+  }
+
+  .title-folio .panel-title {
+    color: #f0d7a4;
+    text-shadow: 0 1px 2px rgb(10 6 3 / 0.8);
+  }
+
+  .folio-hero-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding-block-end: 10px;
+    border-block-end: 1px solid rgb(199 153 72 / 0.45);
+  }
+
+  .folio-hero-copy {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .title-folio .folio-kicker {
+    color: #e2a45a;
+    font-size: 0.74rem;
+    letter-spacing: 0.14em;
+  }
+
+  .title-folio .folio-title {
+    color: #fbf3e2;
+    font-size: clamp(2rem, 3.2vw, 2.7rem);
+    line-height: 1.04;
+    text-shadow: 0 3px 12px rgb(10 6 3 / 0.85);
+    margin-block: 2px 4px;
+  }
+
+  .folio-lead {
+    max-inline-size: 76ch;
+    font-size: 0.94rem;
+    line-height: 1.38;
+    color: #e4d6bc;
+  }
+
+  .folio-hero-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .folio-hint {
+    font-size: 0.8rem;
+    color: #cbb99a;
+    font-style: italic;
+  }
+
+  .kingdom-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kingdom-card {
+    background: linear-gradient(180deg, rgb(242 232 210 / 0.92) 0%, rgb(224 209 182 / 0.94) 100%);
+    border: 1.5px solid rgb(158 116 54 / 0.72);
+    border-radius: 5px;
+    padding: 10px 12px;
+    gap: 5px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 251 240 / 0.75),
+      0 6px 16px rgb(10 6 3 / 0.42);
+    color: var(--ink-900);
+  }
+
+  .kingdom-card[aria-pressed='true'] {
+    border: 2px solid #d4943a;
+    background: linear-gradient(180deg, rgb(252 245 228 / 0.97) 0%, rgb(236 221 192 / 0.97) 100%);
+    box-shadow:
+      0 0 0 2px rgb(212 148 58 / 0.35),
+      0 10px 24px rgb(10 6 3 / 0.55);
+  }
+
+  .kingdom-plaque-wrap {
+    display: flex;
+    justify-content: center;
+    margin-block-end: 2px;
+  }
+
+  .kingdom-plaque-img {
+    inline-size: 100%;
+    max-inline-size: 146px;
+    block-size: 80px;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 6px rgb(18 12 8 / 0.3));
+  }
+
+  .kingdom-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .kingdom-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+
+  .kingdom-name-text {
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kingdom-ruler-line {
+    font-size: 0.78rem;
+    color: var(--clay-baked);
+    font-weight: 600;
+    line-height: 1.22;
+  }
+
+  .kingdom-desc {
+    font-size: 0.78rem;
+    color: var(--ink-800);
+    line-height: 1.32;
+  }
+
+  .kingdom-vuln {
+    color: var(--ink-600);
+  }
+
+  .kingdom-pillars-line {
+    margin-block-start: auto;
+    font-size: 0.7rem;
+    padding-block-start: 5px;
+    border-block-start: 1px solid rgb(158 116 54 / 0.35);
+    color: var(--ink-700);
+  }
+
+  .title-setup-band {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 16px;
+    padding: 12px 16px;
+    background: linear-gradient(180deg, rgb(242 232 210 / 0.9) 0%, rgb(224 209 182 / 0.92) 100%);
+    border: 1.5px solid rgb(158 116 54 / 0.72);
+    border-radius: 5px;
+    color: var(--ink-900);
+  }
+
+  .title-setup-band .panel-title {
+    color: var(--ink-900);
+    text-shadow: none;
+  }
+
+  .title-roadmap-disclosure {
+    padding: 7px 14px;
+    background: rgb(26 19 13 / 0.65);
+    border: 1px solid rgb(199 153 72 / 0.38);
+    border-radius: 4px;
+    color: #e6d6b8;
+    font-size: 0.8rem;
+  }
+
+  .title-roadmap-disclosure summary {
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    list-style: none;
+  }
+
+  .disclosure-hint {
+    font-family: var(--font-prose);
+    font-weight: 500;
+    color: #c2ae8c;
+    font-size: 0.78rem;
+  }
+
+  /* 7. Phase 1 Kiln Desk — Pressed-Clay Reply Strips & Clean Map-Only Inset */
+  .kiln-desk-topbar {
+    margin-block-end: 8px;
+  }
+
+  .kiln-desk-caption {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #f6ead2;
+    background: rgb(28 19 12 / 0.68);
+    border: 1px solid rgb(199 153 72 / 0.42);
+    padding: 4px 12px;
+    border-radius: 3px;
+    text-shadow: 0 1px 2px rgb(10 6 3 / 0.8);
+  }
+
+  .reply-seal-btn {
+    background: linear-gradient(180deg, rgb(86 58 34 / 0.14) 0%, rgb(62 40 22 / 0.2) 100%);
+    border: 1.5px solid rgb(132 88 46 / 0.52);
+    border-radius: 4px;
+    box-shadow:
+      inset 0 2px 5px rgb(48 28 14 / 0.14),
+      0 1px 0 rgb(255 245 224 / 0.42);
+    padding: 8px 12px;
+  }
+
+  .reply-seal-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgb(181 74 40 / 0.16) 0%, rgb(140 62 32 / 0.22) 100%);
+    border-color: var(--clay-baked);
+  }
+
+  .reply-seal-btn[data-chosen='true'] {
+    background: linear-gradient(180deg, rgb(181 74 40 / 0.24) 0%, rgb(140 52 24 / 0.3) 100%);
+    border-color: #9e381a;
+  }
+
+  .carved-map-inset {
+    background: linear-gradient(180deg, rgb(38 26 17 / 0.88) 0%, rgb(24 16 10 / 0.92) 100%);
+    border: 1.5px solid rgb(184 134 59 / 0.65);
+    border-radius: 5px;
+    padding: 6px;
+    box-shadow: 0 6px 18px rgb(12 8 5 / 0.42);
+  }
+
+  .map-inset-caption {
+    font-size: 0.72rem;
+    color: #e4d4b4;
+    padding: 0 4px 5px;
+  }
+
+  .relief-map-frame[data-crop-only='true'] {
+    border: 1px solid rgb(184 134 59 / 0.45);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  /* 8. Phase 3 Palace Decrees — No Giant Outer Cream Box & Single-Line Clay Strips */
+  .decrees-hall-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .decrees-hall-header {
+    padding: 8px 14px;
+    background: linear-gradient(180deg, rgb(244 235 216 / 0.88) 0%, rgb(226 211 182 / 0.9) 100%);
+    border: 1.5px solid rgb(166 119 46 / 0.68);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px rgb(14 9 6 / 0.28);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .decrees-hall-sub {
+    font-size: 0.82rem;
+    color: var(--ink-700);
+  }
+
+  .btn-seal-action.seal-roll-btn {
+    padding: 0 18px;
+    min-block-size: 40px;
+    font-size: 0.74rem;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .btn-seal-action.seal-roll-btn .seal-roll-label {
+    text-shadow: 0 1px 3px rgb(16 8 4 / 0.92);
+    white-space: nowrap;
+  }
+
+  /* 9. Custom Carved Select (No Default Browser Dropdown Arrow) */
+  .carved-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: rgb(247 240 224 / 0.95);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.5-4.5' stroke='%235a3d1c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding: 5px 28px 5px 10px;
+    border: 1.5px solid #9d6f2e;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 2px rgb(46 28 12 / 0.14);
+    cursor: pointer;
+  }
+
+  /* 10. Sleek Minimal Corner Map Controls (Top-Right of War-Table, Zero Overlaps!) */
+  .map-floating-controls {
+    position: fixed;
+    inset-block-start: 68px;
+    inset-inline-end: 286px;
+    inset-inline-start: auto;
+    inset-block-end: auto;
+    z-index: 18;
+    padding: 3px 6px;
+    gap: 5px;
+    background: rgb(26 18 12 / 0.76);
+    border: 1px solid rgb(199 153 72 / 0.55);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgb(10 6 3 / 0.4);
+  }
+
+  .map-corner-btn {
+    background: linear-gradient(180deg, rgb(64 44 26 / 0.9) 0%, rgb(40 27 16 / 0.94) 100%);
+    border: 1px solid rgb(199 153 72 / 0.55);
+    border-radius: 3px;
+    color: #f4e6ca;
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 3px 9px;
+    min-block-size: 24px;
+    white-space: nowrap;
+  }
+
+  .map-corner-btn:hover {
+    border-color: #e7c07b;
+    color: #fff8ea;
+  }
+
+  /* 11. 16:9 (1280x712) Clean Single-Row War-Table Dock & Clearance */
+  @media (max-width: 1440px) {
+    .archive-header {
+      padding: 4px 10px;
+      gap: 6px;
+    }
+
+    .resource-cell {
+      padding: 2px 5px 2px 2px;
+    }
+
+    .war-table-dock-bar {
+      flex-wrap: nowrap;
+      gap: 8px;
+      padding: 6px 12px;
+    }
+
+    .dock-select {
+      max-inline-size: 165px;
+      font-size: 0.74rem;
+    }
+
+    .map-floating-controls {
+      inset-block-start: 66px;
+      inset-inline-end: 248px;
+      inset-inline-start: auto;
+      inset-block-end: auto;
+    }
+  }
+
+  /* 12. Final Precision Polish — Full-Width Header/Footer, Crisp Hammered-Bronze CTAs & Segmented Buttons */
+  .desk-shell {
+    max-inline-size: 100%;
+  }
+
+  .desk-shell:not([data-phase='relief_map']) .desk-workspace {
+    max-inline-size: 1680px;
+    inline-size: 100%;
+    margin-inline: auto;
+  }
+
+  .btn-primary-cta,
+  .kiln-btn {
+    background-image: linear-gradient(180deg, #9c4a24 0%, #6f2e14 54%, #4f1f0d 100%);
+    background-size: 100% 100%;
+    border: 1.5px solid #ddb062;
+    border-radius: 4px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 232 184 / 0.42),
+      inset 0 -2px 4px rgb(24 10 4 / 0.5),
+      0 4px 12px rgb(12 6 3 / 0.45);
+    padding: 8px 22px;
+    min-block-size: 38px;
+    color: #fff6e2;
+    text-shadow: 0 1px 2px rgb(14 6 3 / 0.85);
+    filter: none;
+  }
+
+  .btn-primary-cta:hover:not(:disabled),
+  .kiln-btn:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, #b2562b 0%, #803618 54%, #5c2510 100%);
+    border-color: #f0ca80;
+  }
+
+  .btn-primary-cta:disabled,
+  .kiln-btn:disabled {
+    background-image: linear-gradient(180deg, #6d6154 0%, #4e453b 100%);
+    border-color: rgb(166 146 118 / 0.55);
+    color: #dfd4c2;
+    opacity: 0.82;
+  }
+
+  .seg-btn {
+    background-image: none;
+    background: linear-gradient(180deg, rgb(248 241 226 / 0.92) 0%, rgb(230 215 188 / 0.94) 100%);
+    border: 1.5px solid rgb(156 112 48 / 0.62);
+    border-radius: 4px;
+    color: var(--ink-900);
+    box-shadow: inset 0 1px 0 rgb(255 251 240 / 0.72);
+    filter: none;
+  }
+
+  .seg-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgb(253 247 234 / 0.98) 0%, rgb(238 224 196 / 0.98) 100%);
+    border-color: #b8863b;
+  }
+
+  .seg-btn[aria-pressed='true'] {
+    background-image: none;
+    background: linear-gradient(180deg, #7c381b 0%, #56230f 100%);
+    border-color: #e0b364;
+    color: #fff5e2;
+    box-shadow:
+      inset 0 1px 0 rgb(255 224 172 / 0.35),
+      0 2px 8px rgb(16 8 4 / 0.35);
+  }
+
+  .kingdom-name-text {
+    font-size: 0.83rem;
+  }
 }

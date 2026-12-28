@@ -84,9 +84,11 @@ type HoveredTarget =
 export function ReliefMapCanvas({
   interactive = true,
   fullScreenOverlay = false,
+  cropMapOnly = false,
 }: {
   interactive?: boolean;
   fullScreenOverlay?: boolean;
+  cropMapOnly?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const game = useGameStore((s) => s.game);
@@ -236,16 +238,20 @@ export function ReliefMapCanvas({
   const showFog = literacyTier <= 2 && !archivistClarity;
   const compassSprite = getUnitSprite('compass_rose');
 
+  const svgViewBox =
+    cropMapOnly && fullTableMode ? '220 175 1160 650' : `0 0 ${viewW} ${viewH}`;
+
   return (
     <div
       className={isFullScreenTable ? 'relief-map-fullscreen-layer' : 'relief-map-frame'}
       data-motion-paused={motionPaused}
       data-tilted-25d={isTilted}
       data-full-table={fullTableMode}
+      data-crop-only={cropMapOnly ? 'true' : 'false'}
     >
       <svg
         className={isFullScreenTable ? 'relief-map-fullscreen-svg' : 'relief-map-svg'}
-        viewBox={`0 0 ${viewW} ${viewH}`}
+        viewBox={svgViewBox}
         preserveAspectRatio="xMidYMid slice"
         role="img"
         aria-label="Eastern Mediterranean Late Bronze Age Relief Map showing kingdoms, inlaid copper-tin trade routes, in-transit ships, and Sea Peoples waves"
@@ -728,8 +734,8 @@ export function ReliefMapCanvas({
           </g>
         )}
 
-        {/* Engraved Stone Title Plaque (shown in mini-map & Flat Map modes; omitted in full-screen war-table where carved top tabs sit) */}
-        {!isFullScreenTable && (
+        {/* Engraved Stone Title Plaque (shown only in Flat Map mode) */}
+        {!isFullScreenTable && !cropMapOnly && (
           <g transform={fullTableMode ? 'translate(540, 186)' : 'translate(18, 18)'}>
             <rect
               width={fullTableMode ? 520 : 256}
@@ -853,39 +859,43 @@ export function ReliefMapCanvas({
         </div>
       )}
 
-      <div className={isFullScreenTable ? 'map-floating-controls' : 'map-legend'}>
-        <span>
-          <strong>Inlaid Threads:</strong> Copper • Tin • Grain • Snapped
-        </span>
-        <div className="map-controls-bar">
-          <span className="tabular">
-            In Transit: <strong>{game.inTransit.length}</strong>
-          </span>
-          {interactive && (
-            <>
-              <button
-                type="button"
-                id="btn-map-tilt-toggle"
-                className="btn-subtle"
-                aria-pressed={tilted25D}
-                style={{ minBlockSize: '24px', padding: '2px 10px', fontSize: '0.76rem' }}
-                onClick={() => setTilted25D((t) => !t)}
-              >
-                {tilted25D ? 'War-Table Diorama' : 'Flat Map'}
-              </button>
-              <button
-                type="button"
-                id="btn-map-ash-toggle"
-                className="btn-subtle"
-                style={{ minBlockSize: '24px', padding: '2px 10px', fontSize: '0.76rem' }}
-                onClick={() => setMotionPaused((p) => !p)}
-              >
-                {motionPaused ? 'Resume Ash' : 'Pause Ash'}
-              </button>
-            </>
+      {!cropMapOnly && (
+        <div className={isFullScreenTable ? 'map-floating-controls' : 'map-legend'}>
+          {!isFullScreenTable && (
+            <span>
+              <strong>Inlaid Threads:</strong> Copper • Tin • Grain • Snapped
+            </span>
           )}
+          <div className="map-controls-bar">
+            {!isFullScreenTable && (
+              <span className="tabular">
+                In Transit: <strong>{game.inTransit.length}</strong>
+              </span>
+            )}
+            {interactive && (
+              <>
+                <button
+                  type="button"
+                  id="btn-map-tilt-toggle"
+                  className="map-corner-btn"
+                  aria-pressed={tilted25D}
+                  onClick={() => setTilted25D((t) => !t)}
+                >
+                  {tilted25D ? 'Diorama' : 'Flat Map'}
+                </button>
+                <button
+                  type="button"
+                  id="btn-map-ash-toggle"
+                  className="map-corner-btn"
+                  onClick={() => setMotionPaused((p) => !p)}
+                >
+                  {motionPaused ? 'Resume Ash' : 'Pause Ash'}
+                </button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

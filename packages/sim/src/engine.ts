@@ -708,32 +708,36 @@ function advanceSeasonAndDominoes(state: GameState): void {
     }
   }
 
-  // Smelting
+  // Smelting (includes Fortified Foundry Quarter -1 Timber/batch & Loyal Foundryman +1 Bronze on 2+ batches)
   const batches = Math.max(0, state.allocations.bronzeBatches);
+  const foundryFortified = state.districts?.foundry_quarter?.status === 'fortified';
+  const foundrymanLoyal = state.ministers?.foundryman?.status === 'loyal';
   if (batches > 0) {
     if (state.allocations.useScrapSmelting && state.pillars.metallurgy.tier <= 2) {
+      const scrapTimberPerBatch = Math.max(1, SCRAP_BATCH_TIMBER - (foundryFortified ? 1 : 0));
       const affordable = Math.min(
         batches,
         Math.floor(state.stockpile.copper / SCRAP_BATCH_COPPER),
-        Math.floor(state.stockpile.timber / SCRAP_BATCH_TIMBER),
+        Math.floor(state.stockpile.timber / scrapTimberPerBatch),
       );
       if (affordable > 0) {
         state.stockpile.copper -= affordable * SCRAP_BATCH_COPPER;
-        state.stockpile.timber -= affordable * SCRAP_BATCH_TIMBER;
-        state.stockpile.bronze += affordable * SCRAP_BATCH_OUTPUT;
+        state.stockpile.timber -= affordable * scrapTimberPerBatch;
+        state.stockpile.bronze += affordable * SCRAP_BATCH_OUTPUT + (foundrymanLoyal && affordable >= 2 ? 1 : 0);
       }
     } else {
+      const bronzeTimberPerBatch = Math.max(1, BRONZE_BATCH_TIMBER - (foundryFortified ? 1 : 0));
       const affordable = Math.min(
         batches,
         Math.floor(state.stockpile.copper / BRONZE_BATCH_COPPER),
         Math.floor(state.stockpile.tin / BRONZE_BATCH_TIN),
-        Math.floor(state.stockpile.timber / BRONZE_BATCH_TIMBER),
+        Math.floor(state.stockpile.timber / bronzeTimberPerBatch),
       );
       if (affordable > 0) {
         state.stockpile.copper -= affordable * BRONZE_BATCH_COPPER;
         state.stockpile.tin -= affordable * BRONZE_BATCH_TIN;
-        state.stockpile.timber -= affordable * BRONZE_BATCH_TIMBER;
-        state.stockpile.bronze += affordable * BRONZE_BATCH_OUTPUT;
+        state.stockpile.timber -= affordable * bronzeTimberPerBatch;
+        state.stockpile.bronze += affordable * BRONZE_BATCH_OUTPUT + (foundrymanLoyal && affordable >= 2 ? 1 : 0);
       }
     }
   }
@@ -837,9 +841,13 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.stockpile.copper += 45;
   }
   const activePlayerRoutes = Object.values(state.routes).filter((r) => isRouteUsableByPlayer(state, r));
-  if (state.pillars.diplomacy.tier >= 2) {
-    state.stockpile.silver += activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11);
-  }
+  const tariffIncome =
+    state.pillars.diplomacy.tier >= 2
+      ? activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11)
+      : 0;
+  const envoyBonus = state.districts?.envoy_hall?.status === 'fortified' ? 12 : 0;
+  state.stockpile.silver += tariffIncome + envoyBonus;
+
   if (state.season === 'harvest') {
     const drought = getDroughtSeverity(state);
     const agMult =
@@ -850,7 +858,14 @@ function advanceSeasonAndDominoes(state: GameState): void {
           : state.pillars.agriculture.tier === 2
             ? 0.55
             : 0.3;
-    const harvestGain = Math.round(kingdom.baseHarvestGrain * agMult * (1 - drought));
+    const terraceStatus = state.districts?.royal_terraces?.status;
+    const terraceMult =
+      terraceStatus === 'fortified'
+        ? 1.18
+        : terraceStatus === 'cannibalized' || terraceStatus === 'ruined'
+          ? 0.8
+          : 1.0;
+    const harvestGain = Math.round(kingdom.baseHarvestGrain * agMult * (1 - drought) * terraceMult);
     state.stockpile.grain += harvestGain;
     state.turnEventsLog.push(
       `Harvest yield: +${harvestGain} Grain (Drought severity ${Math.round(drought * 100)}%).`,
@@ -876,14 +891,15 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.turnEventsLog.push(`Bronze armory shortfall (-${gap}): Metallurgy stability eroded.`);
   }
 
-  // Grain rationing & starvation check
+  // Grain rationing & starvation check (includes Loyal Steward -10% upkeep)
   const rationMult =
     state.allocations.granaryRation === 'full'
       ? 1.0
       : state.allocations.granaryRation === 'tight'
         ? 0.72
         : 0.45;
-  const grainNeeded = Math.round(kingdom.basePopulationGrainUpkeep * rationMult);
+  const stewardMult = state.ministers?.steward?.status === 'loyal' ? 0.9 : 1.0;
+  const grainNeeded = Math.round(kingdom.basePopulationGrainUpkeep * rationMult * stewardMult);
   if (state.allocations.granaryRation === 'tight') {
     state.legitimacy = clamp(state.legitimacy - 4, 0, 100);
   } else if (state.allocations.granaryRation === 'starvation') {
@@ -905,10 +921,13 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.turnEventsLog.push('FAMINE: Granaries ran dry! Unrest surged and scribes fled the archive.');
   }
 
-  // Scribe Guild upkeep — rising regional chaos drains the archive, but full funding + House of Tablets sustains Tier 2+
+  // Scribe Guild upkeep — rising regional chaos drains the archive; Fortified House of Tablets & Loyal Archivist protect it
   const tabletsBonus = state.districts?.house_of_tablets?.status === 'fortified' ? 2 : 0;
+  const archivistBonus = state.ministers?.archivist?.status === 'loyal' ? 2 : 0;
   const chaosArchiveDrain =
-    (state.globalCollapseIndex >= 72 ? -3 : state.globalCollapseIndex >= 45 ? -1 : 2) + tabletsBonus;
+    (state.globalCollapseIndex >= 72 ? -3 : state.globalCollapseIndex >= 45 ? -1 : 2) +
+    tabletsBonus +
+    archivistBonus;
   if (state.allocations.scribeFunding === 'full') {
     if (state.stockpile.silver >= 28 && state.stockpile.grain >= 18) {
       state.stockpile.silver -= 28;
@@ -1462,6 +1481,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
 
     case 'RETURN_TO_RELIEF_MAP': {
       if (state.phase !== 'palace_decrees') return prevState;
+      if (state.signedDecreesThisTurn.length > 0) return prevState;
       state.phase = 'relief_map';
       return state;
     }

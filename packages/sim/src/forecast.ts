@@ -25,8 +25,9 @@ export const WALL_REPAIR_GAIN = 13;
 export function getIronResearchCost(state: GameState): { timber: number; silver: number; pipsGain: number } {
   const timberBase = state.kingdomId === 'hattusa' ? 30 : 40;
   const foundryDiscount = state.districts?.foundry_quarter?.status === 'fortified' ? 6 : 0;
+  const ministerDiscount = state.ministers?.foundryman?.status === 'loyal' ? 4 : 0;
   return {
-    timber: Math.max(18, timberBase - foundryDiscount),
+    timber: Math.max(16, timberBase - foundryDiscount - ministerDiscount),
     silver: 20,
     pipsGain: state.mode === 'slice_6y' ? 2 : 1,
   };
@@ -270,6 +271,7 @@ export function computeTurnForecast(state: GameState): TurnForecast {
 
   // 6. Foundry Bronze / Scrap smelting
   const batches = Math.max(0, state.allocations.bronzeBatches);
+  const foundrymanLoyal = state.ministers?.foundryman?.status === 'loyal';
   const bronzeTimberPerBatch =
     state.districts?.foundry_quarter?.status === 'fortified'
       ? Math.max(1, BRONZE_BATCH_TIMBER - 1)
@@ -278,12 +280,12 @@ export function computeTurnForecast(state: GameState): TurnForecast {
     if (state.allocations.useScrapSmelting && state.pillars.metallurgy.tier <= 2) {
       delta.copper -= batches * SCRAP_BATCH_COPPER;
       delta.timber -= batches * Math.max(1, SCRAP_BATCH_TIMBER - (state.districts?.foundry_quarter?.status === 'fortified' ? 1 : 0));
-      delta.bronze += batches * SCRAP_BATCH_OUTPUT;
+      delta.bronze += batches * SCRAP_BATCH_OUTPUT + (foundrymanLoyal && batches >= 2 ? 1 : 0);
     } else {
       delta.copper -= batches * BRONZE_BATCH_COPPER;
       delta.tin -= batches * BRONZE_BATCH_TIN;
       delta.timber -= batches * bronzeTimberPerBatch;
-      delta.bronze += batches * BRONZE_BATCH_OUTPUT;
+      delta.bronze += batches * BRONZE_BATCH_OUTPUT + (foundrymanLoyal && batches >= 2 ? 1 : 0);
     }
   }
 

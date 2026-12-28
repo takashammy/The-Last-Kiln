@@ -257,17 +257,17 @@ export function PalaceDecreesStage() {
         </div>
       )}
 
-      <div className="panel-surface" style={{ padding: '14px 16px' }}>
-        <div className="stepper-row" style={{ marginBlockEnd: '12px', flexWrap: 'wrap' }}>
+      <div className="decrees-hall-wrap">
+        <div className="stepper-row decrees-hall-header">
           <div>
             <h2 className="panel-title">Emergency Palace Decrees ({visibleDecrees.length})</h2>
-            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            <p className="decrees-hall-sub">
               {fastSealMode
                 ? 'Click any seal to enact immediately and bake its words into clay for archaeologists 3,000 years later.'
                 : 'Press & hold (0.5s) to roll your Royal Cylinder Seal across wet clay—no undo once impressed.'}
             </p>
           </div>
-          <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
               type="button"
               id="btn-fast-seal-toggle"
@@ -279,10 +279,17 @@ export function PalaceDecreesStage() {
             </button>
             <button
               type="button"
+              id="btn-return-to-map"
               className="btn-subtle"
+              disabled={game.signedDecreesThisTurn.length > 0}
+              title={
+                game.signedDecreesThisTurn.length > 0
+                  ? 'Map allocations are locked for this season once a Royal Cylinder Seal is rolled'
+                  : 'Return to Phase 2 to adjust trade shipments or foundry allocations'
+              }
               onClick={() => dispatch({ type: 'RETURN_TO_RELIEF_MAP' })}
             >
-              ← Adjust Map Allocations
+              {game.signedDecreesThisTurn.length > 0 ? 'Map Locked (Sealed)' : '← Adjust Map'}
             </button>
           </div>
         </div>
@@ -303,16 +310,16 @@ export function PalaceDecreesStage() {
 
             const disabled = signedThisTurn || alreadyUsedOnce || Boolean(missingPillar) || unaffordable;
             const buttonLabel = signedThisTurn
-              ? '✓ Sealed in Wet Clay'
+              ? '✓ Sealed in Clay'
               : alreadyUsedOnce
                 ? 'Already Enacted'
                 : missingPillar
-                  ? `Requires ${PILLAR_META[d.requiresPillar!.id].shortName} T${d.requiresPillar!.minTier}+`
+                  ? `Needs ${PILLAR_META[d.requiresPillar!.id].shortName} T${d.requiresPillar!.minTier}+`
                   : unaffordable
-                    ? 'Insufficient Stockpile'
+                    ? 'Low Stockpile'
                     : fastSealMode
-                      ? 'Stamp Cylinder Seal'
-                      : 'Hold to Roll Cylinder Seal';
+                      ? 'Stamp Seal'
+                      : 'Hold to Roll Seal';
 
             const isSignature = Boolean(d.kingdomOnly);
             return (

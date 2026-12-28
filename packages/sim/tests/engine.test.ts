@@ -409,4 +409,48 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     }
     expect(sawRebirth).toBe(true);
   });
+
+  it('matches forecast and resolution for district/minister bonuses and locks Phase 2 return after sealing a decree', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'full_12y', seed: 'KILN-PARITY-1' });
+    for (const d of s.activeDispatches) {
+      s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+    }
+    s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+    s.stockpile.timber = 400;
+    s.stockpile.silver = 400;
+    s.stockpile.copper = 100;
+    s.stockpile.tin = 10;
+
+    // Fortify Foundry Quarter & Hall of Great Kings, smelt 2 batches (triggers loyal Foundryman +1 Bronze)
+    s = applyAction(s, { type: 'FORTIFY_DISTRICT', districtId: 'foundry_quarter' });
+    s = applyAction(s, { type: 'FORTIFY_DISTRICT', districtId: 'envoy_hall' });
+    s = applyAction(s, { type: 'SET_BRONZE_BATCHES', batches: 2 });
+
+    const forecast = computeTurnForecast(s);
+    // Advance to decrees: before sealing, can return to map; after sealing, locked!
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+    const returned = applyAction(s, { type: 'RETURN_TO_RELIEF_MAP' });
+    expect(returned.phase).toBe('relief_map');
+
+    s = applyAction(returned, { type: 'ADVANCE_TO_DECREES' });
+    const preFireGrain = s.stockpile.grain;
+    const preFireSilver = s.stockpile.silver;
+    const preFireTimber = s.stockpile.timber;
+    const preFireBronze = s.stockpile.bronze;
+
+    // Test lock-in on a branched state
+    const sealed = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'melt_temple_bronze' });
+    const blockedReturn = applyAction(sealed, { type: 'RETURN_TO_RELIEF_MAP' });
+    expect(blockedReturn.phase).toBe('palace_decrees');
+
+    // Now fire kiln on unsealed state and verify exact forecast-to-resolution parity!
+    s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+    s.activeCrisis = null;
+    const after = applyAction(s, { type: 'FIRE_KILN' });
+
+    expect(after.stockpile.grain).toBe(preFireGrain + forecast.resourceDelta.grain);
+    expect(after.stockpile.silver).toBe(preFireSilver + forecast.resourceDelta.silver);
+    expect(after.stockpile.timber).toBe(preFireTimber + forecast.resourceDelta.timber);
+    expect(after.stockpile.bronze).toBe(preFireBronze + forecast.resourceDelta.bronze);
+  });
 });

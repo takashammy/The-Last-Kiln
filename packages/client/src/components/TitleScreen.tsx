@@ -8,7 +8,6 @@ import {
   type OmenId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
-import { VIGNETTES } from '../assets/vignettes';
 import { getDlcCrestSprite, getKingdomPlaqueSprite } from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
 
@@ -63,43 +62,42 @@ export function TitleScreen() {
 
   return (
     <main className="title-folio">
-      <header className="folio-hero-grid">
-        <div>
+      <header className="folio-hero-bar">
+        <div className="folio-hero-copy">
           <div className="folio-kicker">HAVEN GAMES • LATE BRONZE AGE COLLAPSE (c. 1192–1168 BCE)</div>
           <h1 className="folio-title">THE LAST KILN</h1>
-          <p style={{ maxInlineSize: '62ch', marginBlockStart: '8px', fontSize: '1.03rem', color: 'var(--text-secondary)' }}>
-            A reverse-tech-tree survival strategy and epistolary crisis simulator. Copper and tin arteries snap,
-            displaced Sea Peoples swell from fallen neighbors, your own Palace Archive UI erodes as scribes vanish,
-            and every desperate decree is fired in clay for archaeologists 3,000 years later.
+          <p className="folio-lead">
+            Dismantle a Bronze Age palace piece by piece to survive the collapse. Trade arteries snap, Sea Peoples swell
+            from fallen neighbors, your Archive interface erodes as scribes vanish, and every decree bakes in clay for
+            archaeologists 3,000 years later.
           </p>
-          {hasSavedGame && savedGame.phase !== 'epilogue' && (
-            <div style={{ marginBlockStart: '14px' }}>
-              <button
-                type="button"
-                id="btn-resume-campaign"
-                className="btn-primary-cta"
-                onClick={resumeSavedCampaign}
-              >
-                Resume {KINGDOMS[savedGame.kingdomId].name} (T{savedGame.turn}/{savedGame.maxTurns})
-              </button>
-            </div>
-          )}
         </div>
-
-        <figure className="vignette-frame hero-vignette">
-          <img
-            src={VIGNETTES.kilnArchive}
-            alt="Engraved Bronze Age terracotta royal baking kiln surrounded by stacked clay tablets and stone cylinder seals inside a limestone archive chamber"
-          />
-        </figure>
+        <div className="folio-hero-actions">
+          {hasSavedGame && savedGame.phase !== 'epilogue' && (
+            <button
+              type="button"
+              id="btn-resume-campaign"
+              className="btn-primary-cta"
+              onClick={resumeSavedCampaign}
+            >
+              Resume {KINGDOMS[savedGame.kingdomId].name} (T{savedGame.turn}/{savedGame.maxTurns})
+            </button>
+          )}
+          <button
+            type="button"
+            id="btn-start-campaign"
+            className="kiln-btn"
+            onClick={() => startNewCampaign({ kingdomId, mode, seed, omens })}
+          >
+            Begin Reign as {KINGDOMS[kingdomId].name} →
+          </button>
+        </div>
       </header>
 
       <section aria-label="Choose Your Bronze Age Kingdom">
-        <div className="stepper-row" style={{ marginBlockEnd: '10px' }}>
+        <div className="stepper-row" style={{ marginBlockEnd: '6px' }}>
           <h2 className="panel-title">1. Select Your Seat of Power</h2>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            Ugarit is the signature recommended first campaign
-          </span>
+          <span className="folio-hint">Ugarit is the signature recommended first campaign</span>
         </div>
 
         <div className="kingdom-grid">
@@ -117,50 +115,28 @@ export function TitleScreen() {
                 onClick={() => setKingdomId(id)}
               >
                 {plaque && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      paddingBlock: '2px 4px',
-                      marginBlockEnd: '2px',
-                    }}
-                  >
-                    <img
-                      src={plaque}
-                      alt=""
-                      aria-hidden="true"
-                      style={{ inlineSize: '100%', maxInlineSize: '188px', blockSize: '112px', objectFit: 'contain' }}
-                    />
+                  <div className="kingdom-plaque-wrap">
+                    <img src={plaque} alt="" aria-hidden="true" className="kingdom-plaque-img" />
                   </div>
                 )}
-                <div className="stepper-row">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <SealMedallion seal={id} size={34} />
-                    <strong className="display-font" style={{ fontSize: '1.06rem' }}>
-                      {k.name}
-                    </strong>
+                <div className="kingdom-head-row">
+                  <div className="kingdom-name-wrap">
+                    <SealMedallion seal={id} size={28} />
+                    <strong className="display-font kingdom-name-text">{k.name}</strong>
                   </div>
                   <span className="risk-tag">{k.difficulty}</span>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--clay-baked)', fontWeight: 600 }}>
+                <div className="kingdom-ruler-line">
                   {k.ruler} — {k.subtitle}
                 </div>
-                <p style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                <p className="kingdom-desc">
                   <strong>Strength:</strong> {k.strengthSummary}
                 </p>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                <p className="kingdom-desc kingdom-vuln">
                   <strong>Vulnerability:</strong> {k.vulnerabilitySummary}
                 </p>
-                <div
-                  className="tabular"
-                  style={{
-                    fontSize: '0.73rem',
-                    paddingBlockStart: '6px',
-                    borderBlockStart: '1px solid var(--border-hairline)',
-                    color: 'var(--ink-700)',
-                  }}
-                >
-                  Pillars: Met T{k.startingPillars.metallurgy} • Lit T{k.startingPillars.literacy} • Sea T
+                <div className="tabular kingdom-pillars-line">
+                  Met T{k.startingPillars.metallurgy} • Lit T{k.startingPillars.literacy} • Sea T
                   {k.startingPillars.maritime} • Ag T{k.startingPillars.agriculture} • Dip T
                   {k.startingPillars.diplomacy}
                 </div>
@@ -171,9 +147,8 @@ export function TitleScreen() {
       </section>
 
       <section
-        className="panel-surface"
+        className="title-setup-band"
         aria-label="Campaign Settings and Collapse Seed"
-        style={{ padding: '18px 20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <h2 className="panel-title">2. Campaign Horizon</h2>
@@ -267,61 +242,43 @@ export function TitleScreen() {
         </div>
       </section>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-        <button
-          type="button"
-          id="btn-start-campaign"
-          className="kiln-btn"
-          style={{ paddingInline: '28px', paddingBlock: '12px', fontSize: '0.96rem' }}
-          onClick={() => startNewCampaign({ kingdomId, mode, seed, omens })}
-        >
-          Open the Royal Archive as {KINGDOMS[kingdomId].name} →
-        </button>
-      </div>
-
-      {/* DLC-Ready ScenarioPack Architecture Roadmap Strip */}
-      <section className="panel-surface" style={{ padding: '14px 18px' }} aria-label="Planned Chronicle Expansions">
-        <div className="stepper-row" style={{ marginBlockEnd: '10px', flexWrap: 'wrap' }}>
-          <h2 className="panel-title">Chronicle Expansion Roadmap (ScenarioPack-Ready Engine)</h2>
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            Export any finished campaign as a Chronicle JSON snapshot for future sequel eras
-          </span>
-        </div>
-        <div className="expansion-strip">
+      <details className="title-roadmap-disclosure">
+        <summary>
+          <span>Future Chronicle Expansions ({plannedExpansions.length} Planned)</span>
+          <span className="disclosure-hint">Optional post-launch roadmap ▾</span>
+        </summary>
+        <div className="expansion-strip" style={{ marginBlockStart: '10px' }}>
           {plannedExpansions.map((exp) => {
             const crestKey = DLC_CREST_MAP[exp.id] ?? `dlc_${exp.id}`;
             const crest = getDlcCrestSprite(crestKey);
             return (
               <article key={exp.id} className="expansion-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBlockEnd: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBlockEnd: '4px' }}>
                   {crest && (
                     <img
                       src={crest}
                       alt=""
                       aria-hidden="true"
-                      style={{ inlineSize: '42px', blockSize: '42px', objectFit: 'contain', flexShrink: 0 }}
+                      style={{ inlineSize: '36px', blockSize: '36px', objectFit: 'contain', flexShrink: 0 }}
                     />
                   )}
                   <div>
                     <div className="decree-kicker" style={{ color: 'var(--verdigris-600)' }}>
                       {exp.dlcBadge}
                     </div>
-                    <div className="tabular" style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Script: {exp.defaultScript.replace('_', ' ')}
-                    </div>
+                    <h3 className="display-font" style={{ fontSize: '0.84rem', marginBlock: '1px' }}>
+                      {exp.title}
+                    </h3>
                   </div>
                 </div>
-                <h3 className="display-font" style={{ fontSize: '0.88rem', marginBlock: '2px' }}>
-                  {exp.title}
-                </h3>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.38 }}>
                   {exp.description}
                 </p>
               </article>
             );
           })}
         </div>
-      </section>
+      </details>
     </main>
   );
 }

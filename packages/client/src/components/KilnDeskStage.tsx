@@ -38,13 +38,16 @@ export function KilnDeskStage() {
 
   const [peekMap, setPeekMap] = useState(false);
 
-  // Hold Space (when not inside a button/input) or click button to Peek Relief Map
+  // Press Space or M (when not inside a button/input) to Peek Relief Map
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.key === 'm' &&
-        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
-      ) {
+      const target = e.target as HTMLElement | null;
+      const isInteractive =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLButtonElement;
+      if (!isInteractive && (e.key === 'm' || e.key === 'M' || e.code === 'Space')) {
+        if (e.code === 'Space') e.preventDefault();
         setPeekMap((p) => !p);
       }
       if (e.key === 'Escape' && peekMap) {
@@ -77,9 +80,9 @@ export function KilnDeskStage() {
   const crackWeb = isGhostLetter || literacyTier <= 2 ? getFxSprite('fx_crack_web') : null;
 
   return (
-    <section aria-label="Phase 1: The Kiln Desk — Incoming Clay Dispatches">
-      <div className="stepper-row" style={{ marginBlockEnd: '10px' }}>
-        <div style={{ fontSize: '0.94rem', color: 'var(--ink-900)', textShadow: '0 1px 0 rgb(255 248 232 / 0.7)' }}>
+    <section aria-label="Phase 1: The Kiln Desk — Incoming Clay Dispatches" className="kiln-desk-stage">
+      <div className="stepper-row kiln-desk-topbar">
+        <div className="kiln-desk-caption">
           Read incoming cuneiform dispatches &amp; impress your reply seal before allocating shipments.
         </div>
         <button
@@ -89,13 +92,13 @@ export function KilnDeskStage() {
           aria-pressed={peekMap}
           onClick={() => setPeekMap((p) => !p)}
         >
-          {peekMap ? '← Return to Clay Tablet' : 'Peek Full Relief Map (M)'}
+          {peekMap ? '← Return to Tablet' : 'Peek Map (Space / M)'}
         </button>
       </div>
 
       {peekMap ? (
-        <div className="panel-surface" style={{ padding: '10px' }}>
-          <ReliefMapCanvas interactive={false} />
+        <div className="carved-map-inset" style={{ padding: '8px' }}>
+          <ReliefMapCanvas interactive={false} cropMapOnly={true} />
         </div>
       ) : (
         <div className="kiln-desk-grid">
@@ -251,11 +254,11 @@ export function KilnDeskStage() {
               </div>
             </div>
 
-            <div className="panel-surface" style={{ padding: '8px' }}>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginBlockEnd: '6px', paddingInline: '4px' }}>
-                <strong>Map Reference</strong> — Hover dispatches or map nodes to inspect
+            <div className="carved-map-inset">
+              <div className="map-inset-caption">
+                <strong>Mediterranean Relief</strong> — Hover dispatches or cities
               </div>
-              <ReliefMapCanvas interactive={false} />
+              <ReliefMapCanvas interactive={false} cropMapOnly={true} />
             </div>
           </div>
         </div>
