@@ -58,7 +58,7 @@ export function DismantleDialog() {
         }}
       >
         <div className="decree-kicker">
-          {isForced ? 'MANDATORY SYSTEMIC COLLAPSE' : 'REVERSE TECH TREE — VOLUNTARY TRIAGE'}
+          {isForced ? 'MANDATORY SYSTEMIC COLLAPSE' : 'PILLARS OF STATE — VOLUNTARY TRIAGE'}
         </div>
         <h1 id="dismantle-heading" className="display-font" style={{ fontSize: '1.35rem', marginBlockStart: '4px' }}>
           Break the Seal of {meta.name} (Tier {p.tier} → Tier {nextTier})

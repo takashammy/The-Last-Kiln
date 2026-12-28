@@ -21,8 +21,8 @@ export function PillarRail() {
   return (
     <aside className="panel-surface pillar-rail-panel" aria-label="Five Civilizational Pillars">
       <div className="panel-header">
-        <h2 className="panel-title">Reverse Tech Tree</h2>
-        <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+        <h2 className="panel-title">Pillars of State</h2>
+        <span className="tabular pillar-collapse-stat">
           Collapse {game.globalCollapseIndex}%
         </span>
       </div>
