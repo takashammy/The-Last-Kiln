@@ -3475,4 +3475,35 @@
     padding: 6px 12px !important;
     font-size: 0.76rem;
   }
+
+  /* 7. Palace Decree 'Hold to Roll Seal' Button — Full-Width 9-Slice Riveted Bronze Plaque */
+  .btn-seal-action.seal-roll-btn,
+  .btn-subtle.seal-roll-btn {
+    inline-size: 100%;
+    min-block-size: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: transparent !important;
+    background-image: none !important;
+    border-style: solid !important;
+    border-color: transparent !important;
+    border-width: 8px 16px !important;
+    border-image-source: var(--ui-panel-bronze-wide) !important;
+    border-image-slice: 66 64 62 62 fill !important;
+    border-image-repeat: stretch !important;
+    padding: 4px 14px !important;
+    filter: drop-shadow(0 3px 6px rgb(16 10 5 / 0.4));
+  }
+
+  .btn-seal-action.seal-roll-btn .seal-roll-label,
+  .btn-subtle.seal-roll-btn .seal-roll-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    line-height: 1.1;
+    color: #fff6e2;
+    text-shadow: 0 1px 3px rgb(14 7 3 / 0.92);
+  }
 }
