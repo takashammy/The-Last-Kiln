@@ -101,6 +101,67 @@ export function buildEpilogueReport(state: GameState, forced?: LegacyEndingId): 
 
   const trenchCode = `TRENCH-${kingdom.id.slice(0, 3).toUpperCase()}-${state.seedProfile.seed.slice(-3)}`;
 
+  // Dynamic 3,000-year archaeological findings reacting directly to this reign's deeds
+  const archaeologistNotes: string[] = [];
+
+  const dismantledPillars = Object.values(state.pillars).filter((p) => p.tier === 1);
+  if (dismantledPillars.length > 0) {
+    const names = dismantledPillars.map((p) => p.id.charAt(0).toUpperCase() + p.id.slice(1)).join(', ');
+    archaeologistNotes.push(
+      `Institutional Triage Stratum: Royal seals show ${kingdom.ruler} deliberately dismantled ${names} to keep the citadel standing during the height of the collapse.`,
+    );
+  } else {
+    archaeologistNotes.push(
+      `Unbroken Institutions: Remarkably, none of the five royal pillars ever fell to ruin—an extraordinary administrative feat in the 12th century BCE.`,
+    );
+  }
+
+  if (state.enactedDecreeIds.includes('melt_temple_votives')) {
+    archaeologistNotes.push(
+      `Sanctuary Crucible Evidence: Excavators uncovered melted bronze tripod legs and sacred spear-sockets inside the palace foundry, confirming the temple votives were sacrificed for the walls.`,
+    );
+  }
+  if (state.enactedDecreeIds.includes('seize_priestly_granaries')) {
+    archaeologistNotes.push(
+      `Priestly Granary Tallies: Broken temple clay locks and emergency barley ration dockets prove the crown requisitioned sacred seed-reserves to stave off winter famine.`,
+    );
+  }
+  if (state.enactedDecreeIds.includes('abandon_outer_hamlets')) {
+    archaeologistNotes.push(
+      `Depopulated Hinterland: Survey trenches outside the citadel show outer farming hamlets were evacuated in orderly fashion—doors barred, tools carried inside the inner walls.`,
+    );
+  }
+  if (state.enactedDecreeIds.includes('conscript_scribes')) {
+    archaeologistNotes.push(
+      `Stylus to Spear: Junior archive apprentices vanish from the scribal colophons mid-reign, their names reappearing on coastal watchtower roster ostraca.`,
+    );
+  }
+
+  const fallenNeighbors = Object.values(state.nodes)
+    .filter((n) => n.id !== kingdom.homeNode && n.status === 'fallen')
+    .map((n) => n.name);
+  if (fallenNeighbors.length > 0) {
+    archaeologistNotes.push(
+      `Regional Ash Horizon: Correspondence with ${fallenNeighbors.join(', ')} ceases abruptly in the upper clay baskets—testimony to neighboring kingdoms lost to the collapse.`,
+    );
+  }
+
+  if (state.refugeesSaved >= 100) {
+    archaeologistNotes.push(
+      `Foreign Quarters: Over ${state.refugeesSaved} displaced families left Aegean and Anatolian loom-weights in the lower town, proving ${kingdom.name} opened its gates when others barred theirs.`,
+    );
+  }
+
+  if (state.pillars.literacy.tier <= 2) {
+    archaeologistNotes.push(
+      `Calcined Archive Warning: Because the scribal corps eroded to Tier ${state.pillars.literacy.tier}, ${100 - archiveIntegrity}% of recovered tablets show heat-fractures and missing lines.`,
+    );
+  } else {
+    archaeologistNotes.push(
+      `Master Scribal Preservation: High-tier archivists maintained the royal oven cleanly—${archiveIntegrity}% of fired tablets emerged legible three millennia later.`,
+    );
+  }
+
   return {
     endingId,
     title: meta[endingId].title,
@@ -117,5 +178,6 @@ export function buildEpilogueReport(state: GameState, forced?: LegacyEndingId): 
       pillarsIntact: intactPillars,
     },
     tablets: excavatedTablets,
+    archaeologistNotes: archaeologistNotes.slice(0, 5),
   };
 }

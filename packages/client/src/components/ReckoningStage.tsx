@@ -1,14 +1,61 @@
+import { useState } from 'react';
+import { PALACE_DECREES } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
 import { VIGNETTES } from '../assets/vignettes';
 import { getEventSprite, getStanceSprite } from '../assets/assetManifest';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
+const PRESERVATION_BY_LIT: Record<number, { pct: number; label: string }> = {
+  4: { pct: 100, label: 'Master Scribes — 100% Intact Firing' },
+  3: { pct: 85, label: 'Strained Scribes — 85% Legible Firing' },
+  2: { pct: 60, label: 'Fractured Archive — 60% Risk of Cracks' },
+  1: { pct: 30, label: 'Oral Memory — 30% Calcined Survival' },
+};
+
 export function ReckoningStage() {
   const game = useGameStore((s) => s.game);
   const dispatch = useGameStore((s) => s.dispatch);
+  const [firingKiln, setFiringKiln] = useState(false);
 
   const crisis = game.activeCrisis;
   const readyToFireKiln = !crisis || Boolean(crisis.resolvedStanceId);
+  const litTier = game.pillars.literacy.tier;
+  const preservation = PRESERVATION_BY_LIT[litTier] ?? PRESERVATION_BY_LIT[4]!;
+
+  // Build wet-clay tablets queued to bake in this season's kiln
+  const wetQueue: { tag: string; title: string }[] = [];
+  for (const d of game.activeDispatches) {
+    if (d.answeredChoiceId) {
+      const opt = d.choices.find((o) => o.id === d.answeredChoiceId);
+      wetQueue.push({
+        tag: 'DISPATCH SEAL',
+        title: `${d.title}${opt ? ` — ${opt.label}` : ''}`,
+      });
+    }
+  }
+  for (const decId of game.signedDecreesThisTurn) {
+    const dec = PALACE_DECREES.find((item) => item.id === decId);
+    wetQueue.push({
+      tag: 'PALACE DECREE',
+      title: dec ? dec.title : decId.replace(/_/g, ' '),
+    });
+  }
+  if (crisis && crisis.resolvedStanceId) {
+    const chosen = crisis.stances.find((s) => s.id === crisis.resolvedStanceId);
+    wetQueue.push({
+      tag: 'CRISIS VERDICT',
+      title: `${crisis.title}${chosen ? ` — ${chosen.label}` : ''}`,
+    });
+  }
+
+  const triggerKilnFiring = () => {
+    if (!readyToFireKiln || firingKiln) return;
+    setFiringKiln(true);
+    window.setTimeout(() => {
+      dispatch({ type: 'FIRE_KILN' });
+      setFiringKiln(false);
+    }, 520);
+  };
 
   const vignetteSrc = !crisis
     ? game.era === 'iron_rebirth'
@@ -39,19 +86,20 @@ export function ReckoningStage() {
   return (
     <section
       aria-label="Phase 4: Season's Reckoning & Firing the Royal Kiln"
-      style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+      className="reckoning-stage"
+      data-firing={firingKiln ? 'true' : 'false'}
     >
       {crisis ? (
         <article className="crisis-banner">
           <div className="crisis-header-grid">
             <div>
-              <div className="decree-kicker" style={{ color: 'var(--crimson-600)' }}>
+              <div className="decree-kicker" style={{ color: '#f4a27e' }}>
                 SEASONAL CRISIS — {crisis.kind.replace(/_/g, ' ').toUpperCase()}
               </div>
-              <h2 className="display-font" style={{ fontSize: '1.35rem', marginBlock: '4px' }}>
+              <h2 className="display-font" style={{ fontSize: '1.3rem', marginBlock: '4px', color: '#fff3dc' }}>
                 {crisis.title}
               </h2>
-              <p style={{ fontSize: '0.96rem', lineHeight: 1.55 }}>{crisis.description}</p>
+              <p style={{ fontSize: '0.92rem', lineHeight: 1.5, color: '#eadcc6' }}>{crisis.description}</p>
             </div>
             <figure className="vignette-frame crisis-vignette">
               <img src={vignetteSrc} alt={vignetteAlt} />
@@ -59,18 +107,11 @@ export function ReckoningStage() {
           </div>
 
           {crisis.resolvedStanceId ? (
-            <div
-              style={{
-                padding: '14px 16px',
-                background: 'var(--surface-panel)',
-                border: '1.5px solid var(--bronze-500)',
-                borderRadius: '3px',
-              }}
-            >
-              <strong className="display-font" style={{ fontSize: '0.86rem' }}>
-                RECKONING OUTCOME:
+            <div className="reckoning-outcome-box">
+              <strong className="display-font" style={{ fontSize: '0.84rem', color: 'var(--clay-baked)' }}>
+                RECKONING OUTCOME
               </strong>
-              <p style={{ marginBlockStart: '4px', fontSize: '0.95rem' }}>{crisis.outcomeText}</p>
+              <p style={{ marginBlockStart: '4px', fontSize: '0.92rem' }}>{crisis.outcomeText}</p>
             </div>
           ) : (
             <div className="stance-grid" role="group" aria-label="Tactical Crisis Stances">
@@ -94,14 +135,14 @@ export function ReckoningStage() {
                           src={stanceSprite}
                           alt=""
                           aria-hidden="true"
-                          style={{ inlineSize: '34px', blockSize: '34px', objectFit: 'contain' }}
+                          style={{ inlineSize: '32px', blockSize: '32px', objectFit: 'contain' }}
                         />
                       )}
                     </div>
-                    <strong className="display-font" style={{ fontSize: '0.88rem' }}>
+                    <strong className="display-font" style={{ fontSize: '0.86rem' }}>
                       {st.label}
                     </strong>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                       {st.summary}
                     </span>
                     {st.requirementText && (
@@ -122,9 +163,9 @@ export function ReckoningStage() {
             <h2 className="display-font" style={{ fontSize: '1.15rem', marginBlock: '4px' }}>
               The Kiln Awaits This Season’s Tablets
             </h2>
-            <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
-              No storm or armada reached your inner gate this season. Fire the Royal Kiln to resolve maritime shipments,
-              check regional kingdom stability across the Mediterranean, and step into the next season.
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.48 }}>
+              No storm or armada reached your inner gate this season. Fire the Royal Kiln to bake this season’s wet clay
+              tablets into permanent history, resolve maritime convoys, and step into the next season.
             </p>
           </div>
           <figure className="vignette-frame quiet-vignette">
@@ -133,23 +174,63 @@ export function ReckoningStage() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(240px, 0.85fr)', gap: '12px', alignItems: 'start' }}>
-        <ReliefMapCanvas interactive={false} />
+      <div className="reckoning-lower-grid">
+        <div className="kiln-chamber-card" data-firing={firingKiln ? 'true' : 'false'}>
+          <div className="stepper-row">
+            <h3 className="panel-title" style={{ color: '#f7e6c6' }}>
+              Royal Kiln Chamber — Wet Clay Queue ({wetQueue.length})
+            </h3>
+            <span className="tabular kiln-preservation-pill" data-low={litTier <= 2 ? 'true' : 'false'}>
+              {preservation.label}
+            </span>
+          </div>
 
-        <div className="panel-surface" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <h3 className="panel-title">Recent Chronicle</h3>
-          <ul style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            {game.turnEventsLog.slice(-6).reverse().map((line, i) => (
-              <li key={i} style={{ paddingBlockEnd: '5px', borderBlockEnd: '1px solid var(--border-hairline)' }}>
-                {line}
+          <ul className="wet-clay-queue">
+            {wetQueue.length > 0 ? (
+              wetQueue.slice(0, 5).map((item, idx) => (
+                <li key={idx} className="wet-clay-slip">
+                  <span className="wet-clay-tag">{item.tag}</span>
+                  <span className="wet-clay-title">{item.title}</span>
+                </li>
+              ))
+            ) : (
+              <li className="wet-clay-slip">
+                <span className="wet-clay-tag">SEASON LEDGER</span>
+                <span className="wet-clay-title">Standard seasonal tribute &amp; maritime tally ready for baking.</span>
               </li>
+            )}
+          </ul>
+
+          <div className="kiln-chamber-footer">
+            <span className="kiln-chamber-note">
+              {firingKiln
+                ? 'Embers surging — baking clay tablets to ceramic permanence...'
+                : readyToFireKiln
+                  ? 'Once fired, these tablets survive 3,000 years for future archaeologists.'
+                  : 'Choose a tactical crisis stance above before firing the oven.'}
+            </span>
+            <button
+              type="button"
+              id="btn-chamber-fire-kiln"
+              className="kiln-btn"
+              disabled={!readyToFireKiln || firingKiln}
+              onClick={triggerKilnFiring}
+            >
+              {firingKiln ? 'Baking Tablets...' : 'Fire the Royal Kiln →'}
+            </button>
+          </div>
+        </div>
+
+        <div className="panel-surface reckoning-chronicle-card">
+          <h3 className="panel-title">Recent Chronicle</h3>
+          <ul className="reckoning-chronicle-list">
+            {game.turnEventsLog.slice(-5).reverse().map((line, i) => (
+              <li key={i}>{line}</li>
             ))}
           </ul>
-          {readyToFireKiln && (
-            <p style={{ fontSize: '0.78rem', color: 'var(--clay-baked)', fontStyle: 'italic' }}>
-              Ready to bake this season’s archive in the Royal Kiln →
-            </p>
-          )}
+          <div className="reckoning-mini-map">
+            <ReliefMapCanvas interactive={false} />
+          </div>
         </div>
       </div>
     </section>

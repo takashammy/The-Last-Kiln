@@ -3583,4 +3583,244 @@
       block-size: 14px;
     }
   }
+
+  /* ==========================================================================
+     STAGE 2: RECKONING & KILN CHAMBER, EPILOGUE 9-SLICE, AND LITERACY DECAY
+     ========================================================================== */
+
+  .reckoning-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .crisis-banner {
+    background-image: none;
+    background-color: transparent;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 16px 20px;
+    border-image-source: var(--ui-panel-kiln-slate);
+    border-image-slice: 56 54 54 58 fill;
+    border-image-repeat: stretch;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    filter: drop-shadow(0 10px 24px rgb(10 6 3 / 0.56));
+  }
+
+  .reckoning-outcome-box {
+    background-image: none;
+    background-color: transparent;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 12px 16px;
+    border-image-source: var(--ui-panel-decree-limestone);
+    border-image-slice: 50 56 56 76 fill;
+    border-image-repeat: stretch;
+    padding: 8px 12px;
+    color: var(--ink-900);
+  }
+
+  .reckoning-lower-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.95fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  .kiln-chamber-card {
+    background-image: none;
+    background-color: transparent;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 16px 20px;
+    border-image-source: var(--ui-panel-kiln-slate);
+    border-image-slice: 56 54 54 58 fill;
+    border-image-repeat: stretch;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #efe2ca;
+    filter: drop-shadow(0 10px 24px rgb(10 6 3 / 0.54));
+    transition: filter 0.35s ease;
+  }
+
+  .kiln-chamber-card[data-firing='true'] {
+    filter: drop-shadow(0 0 26px rgb(242 128 38 / 0.85)) brightness(1.12);
+  }
+
+  .kiln-preservation-pill {
+    font-size: 0.7rem;
+    padding: 3px 9px;
+    border-radius: 3px;
+    background: rgb(245 224 184 / 0.14);
+    border: 1px solid rgb(214 166 96 / 0.45);
+    color: #f6dfaf;
+  }
+
+  .kiln-preservation-pill[data-low='true'] {
+    background: rgb(181 74 40 / 0.28);
+    border-color: rgb(232 118 76 / 0.65);
+    color: #ffd5c2;
+  }
+
+  .wet-clay-queue {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wet-clay-slip {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 10px;
+    background: rgb(240 220 186 / 0.1);
+    border-inline-start: 3px solid #c9863c;
+    border-radius: 2px;
+  }
+
+  .wet-clay-tag {
+    font-family: var(--font-display);
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
+    color: #e4b168;
+    white-space: nowrap;
+  }
+
+  .wet-clay-title {
+    font-size: 0.82rem;
+    color: #f7ebda;
+    line-height: 1.3;
+  }
+
+  .kiln-chamber-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid rgb(214 166 96 / 0.25);
+  }
+
+  .kiln-chamber-note {
+    font-size: 0.78rem;
+    color: #d6c2a2;
+    font-style: italic;
+  }
+
+  .reckoning-chronicle-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .reckoning-chronicle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .reckoning-chronicle-list li {
+    padding-block-end: 4px;
+    border-block-end: 1px solid var(--border-hairline);
+  }
+
+  .reckoning-mini-map {
+    max-block-size: 210px;
+    overflow: hidden;
+    border-radius: 3px;
+  }
+
+  /* Epilogue 9-Slice Framing */
+  .epilogue-dossier {
+    max-inline-size: 1360px;
+    margin-inline: auto;
+    background-image: none;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 24px 28px;
+    border-image-source: var(--ui-panel-kiln-slate);
+    border-image-slice: 56 54 54 58 fill;
+    border-image-repeat: stretch;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    color: #f4e8d2;
+  }
+
+  .epilogue-field-notes {
+    margin-block-start: 14px;
+    padding: 10px 14px;
+    background: rgb(146 98 42 / 0.08);
+    border-inline-start: 3px solid var(--clay-baked);
+    border-radius: 2px;
+  }
+
+  .epilogue-notes-list {
+    margin: 0;
+    padding-inline-start: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--ink-800);
+  }
+
+  .excavated-tablet {
+    background-image: none;
+    background-color: transparent;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 14px 16px;
+    border-image-source: var(--ui-panel-decree-limestone);
+    border-image-slice: 50 56 56 76 fill;
+    border-image-repeat: stretch;
+    padding: 10px 12px;
+    color: var(--ink-900);
+  }
+
+  .excavated-tablet[data-damaged='true'] {
+    filter: sepia(0.24) contrast(1.06) brightness(0.94);
+  }
+
+  /* Atmospheric Literacy Decay Visual Erosion (T3 / T2 / T1) */
+  [data-literacy='3'] .clay-tablet {
+    filter: drop-shadow(0 12px 24px rgb(14 8 4 / 0.56)) sepia(0.08);
+  }
+
+  [data-literacy='2'] .desk-shell::after,
+  [data-literacy='1'] .desk-shell::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  [data-literacy='2'] .desk-shell::after {
+    box-shadow: inset 0 0 90px rgb(68 38 16 / 0.34);
+  }
+
+  [data-literacy='1'] .desk-shell::after {
+    box-shadow: inset 0 0 150px rgb(28 14 6 / 0.62);
+  }
+
+  [data-literacy='1'] .panel-title {
+    letter-spacing: 0.11em;
+    opacity: 0.88;
+  }
 }

@@ -185,14 +185,27 @@ export function EpilogueView() {
         <h2 className="panel-title" style={{ marginBlockEnd: '8px' }}>
           Curator’s Field Summary — {kingdom.name} (Seed {game.seedProfile.seed})
         </h2>
-        <p style={{ fontSize: '1.06rem', lineHeight: 1.65 }}>{report.curatorSummary}</p>
+        <p style={{ fontSize: '1.04rem', lineHeight: 1.6 }}>{report.curatorSummary}</p>
+
+        {report.archaeologistNotes && report.archaeologistNotes.length > 0 && (
+          <div className="epilogue-field-notes">
+            <h3 className="decree-kicker" style={{ marginBlockEnd: '6px' }}>
+              EXCAVATED STRATUM NOTES — DIRECT EVIDENCE OF YOUR REIGN
+            </h3>
+            <ul className="epilogue-notes-list">
+              {report.archaeologistNotes.map((note, idx) => (
+                <li key={idx}>{note}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
             gap: '10px',
-            marginBlockStart: '18px',
+            marginBlockStart: '16px',
           }}
         >
           <div className="meter-pill" style={{ flexDirection: 'column', alignItems: 'flex-start', padding: '10px' }}>

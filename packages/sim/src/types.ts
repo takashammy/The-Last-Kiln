@@ -339,6 +339,7 @@ export interface EpilogueReport {
     pillarsIntact: number;
   };
   tablets: FiredTabletRecord[];
+  archaeologistNotes?: string[];
 }
 
 export interface KingdomDefinition {
