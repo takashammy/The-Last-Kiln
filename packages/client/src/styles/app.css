@@ -3798,12 +3798,12 @@
   }
 
   /* Atmospheric Literacy Decay Visual Erosion (T3 / T2 / T1) */
-  [data-literacy='3'] .clay-tablet {
+  [data-literacy-tier='3'] .clay-tablet {
     filter: drop-shadow(0 12px 24px rgb(14 8 4 / 0.56)) sepia(0.08);
   }
 
-  [data-literacy='2'] .desk-shell::after,
-  [data-literacy='1'] .desk-shell::after {
+  .desk-shell[data-literacy-tier='2']::after,
+  .desk-shell[data-literacy-tier='1']::after {
     content: '';
     position: fixed;
     inset: 0;
@@ -3811,16 +3811,100 @@
     z-index: 4;
   }
 
-  [data-literacy='2'] .desk-shell::after {
+  .desk-shell[data-literacy-tier='2']::after {
     box-shadow: inset 0 0 90px rgb(68 38 16 / 0.34);
   }
 
-  [data-literacy='1'] .desk-shell::after {
+  .desk-shell[data-literacy-tier='1']::after {
     box-shadow: inset 0 0 150px rgb(28 14 6 / 0.62);
   }
 
-  [data-literacy='1'] .panel-title {
+  .desk-shell[data-literacy-tier='1'] .panel-title {
     letter-spacing: 0.11em;
     opacity: 0.88;
+  }
+
+  /* ==========================================================================
+     STAGE 4: DIEGETIC FIRST-TURN SCRIBE'S NOTE & 5-COLUMN COURT/DISTRICT GRID
+     ========================================================================== */
+
+  .first-turn-guide {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-block-end: 8px;
+    background-image: none;
+    background-color: transparent;
+    border-style: solid;
+    border-color: transparent;
+    border-width: 8px 14px;
+    border-image-source: var(--ui-panel-parchment);
+    border-image-slice: 60 88 66 64 fill;
+    border-image-repeat: stretch;
+    padding: 3px 10px;
+    filter: drop-shadow(0 4px 10px rgb(14 8 4 / 0.34));
+  }
+
+  .desk-shell[data-phase='relief_map'] .first-turn-guide {
+    position: relative;
+    z-index: 8;
+    max-inline-size: 980px;
+    margin-inline: auto;
+    margin-block-end: 4px;
+  }
+
+  .first-turn-guide-copy {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+
+  .first-turn-guide-tag {
+    font-family: var(--font-display);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--clay-baked);
+    white-space: nowrap;
+  }
+
+  .first-turn-guide-text {
+    font-size: 0.8rem;
+    color: var(--ink-900);
+    line-height: 1.3;
+  }
+
+  .first-turn-guide-dismiss {
+    font-family: var(--font-display);
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 3px;
+    border: 1px solid rgb(138 96 42 / 0.6);
+    background: rgb(246 238 220 / 0.9);
+    color: var(--ink-900);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .first-turn-guide-dismiss:hover {
+    background: #fff8ea;
+  }
+
+  @media (min-width: 1280px) {
+    .district-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .district-card,
+    .minister-card {
+      padding: 6px 8px;
+      gap: 5px;
+    }
   }
 }

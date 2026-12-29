@@ -4,6 +4,7 @@ import type { SceneBackdropKey } from './assets/assetManifest';
 import { ArchiveDrawerDialog } from './components/ArchiveDrawerDialog';
 import { DismantleDialog } from './components/DismantleDialog';
 import { EpilogueView } from './components/EpilogueView';
+import { FirstTurnGuide } from './components/FirstTurnGuide';
 import { KilnDeskStage } from './components/KilnDeskStage';
 import { PalaceDecreesStage } from './components/PalaceDecreesStage';
 import { PhaseFooter } from './components/PhaseFooter';
@@ -121,6 +122,7 @@ export function App() {
           <PillarRail />
 
           <main id="main-stage" tabIndex={-1}>
+            <FirstTurnGuide />
             {game.phase === 'kiln_desk' && <KilnDeskStage />}
             {game.phase === 'relief_map' && <ReliefMapStage />}
             {game.phase === 'palace_decrees' && <PalaceDecreesStage />}

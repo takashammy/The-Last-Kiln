@@ -127,22 +127,87 @@ class KilnSoundEngine {
   private playHurrianLyreNote(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    // Ancient Near Eastern heptatonic/pentatonic pitches (D3, F3, G3, A3, C4, D4)
+    // Ancient Near Eastern Hurrian Hymn No. 6 inspired tuning (D Dorian vs dark Phrygian under collapse)
     const scale =
       this.collapseLevel > 55
-        ? [146.83, 155.56, 196.0, 220.0, 261.63] // Darker Phrygian tension during collapse
-        : [146.83, 174.61, 196.0, 220.0, 293.66];
-    const freq = scale[Math.floor(Math.random() * scale.length)]!;
+        ? [146.83, 155.56, 196.0, 220.0, 261.63, 293.66]
+        : [146.83, 174.61, 196.0, 220.0, 261.63, 293.66, 329.63];
+    const rootIdx = Math.floor(Math.random() * scale.length);
+    const motif = Math.random() > 0.55
+      ? [scale[rootIdx]!, scale[(rootIdx + 2) % scale.length]!]
+      : [scale[rootIdx]!];
+
+    motif.forEach((freq, idx) => {
+      const start = ctx.currentTime + idx * 0.28;
+      // Plucked gut-string fundamental + warm wooden soundbox overtone
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const bodyFilter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, start);
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, start);
+
+      bodyFilter.type = 'lowpass';
+      bodyFilter.frequency.setValueAtTime(1280, start);
+      bodyFilter.frequency.exponentialRampToValueAtTime(420, start + 1.5);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.048 / (idx + 1), start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0005, start + 1.85);
+
+      osc1.connect(bodyFilter);
+      osc2.connect(bodyFilter);
+      bodyFilter.connect(gain).connect(ctx.destination);
+
+      osc1.start(start);
+      osc2.start(start);
+      osc1.stop(start + 1.9);
+      osc2.stop(start + 1.9);
+    });
+  }
+
+  /** Soft dry papyrus brush when switching dispatches or palace tabs */
+  public playPapyrusRustle(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.09);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(1600, now);
+    hp.Q.setValueAtTime(1.4, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    src.connect(hp).connect(g).connect(ctx.destination);
+    src.start(now);
+  }
+
+  /** Subtle stone-on-wet-clay roll pulse while holding down a cylinder seal */
+  public playSealTick(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.045, now);
-    gain.gain.exponentialRampToValueAtTime(0.0006, now + 1.65);
-    osc.connect(gain).connect(ctx.destination);
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.045);
+    g.gain.setValueAtTime(0.07, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(g).connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 1.7);
+    osc.stop(now + 0.055);
   }
 
   /** Crisp wet-clay wooden stylus tap when stamping dispatch replies */
