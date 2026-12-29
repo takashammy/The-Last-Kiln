@@ -3912,6 +3912,17 @@
      STAGE 5: ROYAL ARCHIVE SETTINGS & PAUSE MENU MODAL (9-SLICE BASALT)
      ========================================================================== */
 
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgb(10 6 3 / 0.68);
+    backdrop-filter: blur(4px);
+  }
+
   .settings-menu-modal {
     inline-size: min(640px, 92vw);
     background-image: none;
