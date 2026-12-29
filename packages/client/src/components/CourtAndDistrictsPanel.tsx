@@ -280,20 +280,23 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '4px' }}>
                       <button
                         type="button"
                         id={`btn-favor-${id}`}
                         className="btn-subtle"
+                        style={{ padding: '3px 6px', fontSize: '0.64rem', minInlineSize: 0 }}
+                        title={`Grant Favor (-${MINISTER_FAVOR_COST_SILVER} Silver, +24% Loyalty)`}
                         disabled={!canAffordFavor || m.loyalty >= 100}
                         onClick={() => dispatch({ type: 'GRANT_MINISTER_FAVOR', ministerId: id })}
                       >
-                        Favor (-{MINISTER_FAVOR_COST_SILVER}S, +24%)
+                        Favor (-{MINISTER_FAVOR_COST_SILVER}S)
                       </button>
                       <button
                         type="button"
                         id={`btn-exile-${id}`}
                         className="btn-dismantle"
+                        style={{ padding: '3px 7px', fontSize: '0.62rem' }}
                         title="Exile minister (-10 Legitimacy, stops conspiracy)"
                         onClick={() => dispatch({ type: 'EXILE_MINISTER', ministerId: id })}
                       >
