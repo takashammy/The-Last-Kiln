@@ -60,6 +60,7 @@ export interface ClientStore {
   highlightedResources: ResourceId[];
   dismantleModalPillar: PillarId | null;
   archiveDrawerOpen: boolean;
+  settingsMenuOpen: boolean;
 
   archivistClarity: boolean;
   lighting25D: boolean;
@@ -83,6 +84,7 @@ export interface ClientStore {
   setHighlights: (nodes: NodeId[], resources: ResourceId[]) => void;
   openDismantleModal: (pillar: PillarId | null) => void;
   setArchiveDrawerOpen: (open: boolean) => void;
+  setSettingsMenuOpen: (open: boolean) => void;
   toggleArchivistClarity: () => void;
   toggleLighting25D: () => void;
   toggleMute: () => void;
@@ -103,6 +105,7 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   highlightedResources: [],
   dismantleModalPillar: null,
   archiveDrawerOpen: false,
+  settingsMenuOpen: false,
 
   archivistClarity: false,
   lighting25D: true,
@@ -234,6 +237,11 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   setArchiveDrawerOpen: (open) => {
     if (open) soundEngine.playStylusTap();
     set({ archiveDrawerOpen: open });
+  },
+
+  setSettingsMenuOpen: (open) => {
+    if (open) soundEngine.playPapyrusRustle();
+    set({ settingsMenuOpen: open });
   },
 
   toggleArchivistClarity: () => {

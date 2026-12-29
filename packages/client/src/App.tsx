@@ -12,6 +12,7 @@ import { PillarRail } from './components/PillarRail';
 import { ReckoningStage } from './components/ReckoningStage';
 import { ReliefMapStage } from './components/ReliefMapStage';
 import { RightTray } from './components/RightTray';
+import { SettingsMenuDialog } from './components/SettingsMenuDialog';
 import { TabletopStage25D } from './components/TabletopStage25D';
 import { TitleScreen } from './components/TitleScreen';
 import { TopArchiveBar } from './components/TopArchiveBar';
@@ -136,6 +137,7 @@ export function App() {
 
         <DismantleDialog />
         <ArchiveDrawerDialog />
+        <SettingsMenuDialog />
         <div className="decay-vignette" aria-hidden="true" />
         {kilnFlashing && <div className="kiln-flash-overlay" aria-hidden="true" />}
 

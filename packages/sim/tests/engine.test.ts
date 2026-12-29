@@ -453,4 +453,42 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(after.stockpile.timber).toBe(preFireTimber + forecast.resourceDelta.timber);
     expect(after.stockpile.bronze).toBe(preFireBronze + forecast.resourceDelta.bronze);
   });
+
+  it('generates dynamic 3,000-year archaeologistNotes reacting to decrees, dismantled pillars, and fallen neighbors', () => {
+    const s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-EPILOGUE-1' });
+    s.enactedDecreeIds.push('melt_temple_votives', 'seize_priestly_granaries');
+    s.pillars.maritime.tier = 1;
+    s.nodes.hattusa.status = 'fallen';
+    s.refugeesSaved = 140;
+    s.citadelIntegrity = 0;
+    s.phase = 'seasons_reckoning';
+    s.activeCrisis = null;
+
+    const ended = applyAction(s, { type: 'FIRE_KILN' });
+    expect(ended.phase).toBe('epilogue');
+    expect(ended.epilogue).not.toBeNull();
+    const notes = ended.epilogue?.archaeologistNotes ?? [];
+    expect(notes.length).toBeGreaterThanOrEqual(4);
+    expect(notes.some((n) => n.includes('Maritime'))).toBe(true);
+    expect(notes.some((n) => n.includes('Sanctuary Crucible'))).toBe(true);
+    expect(notes.some((n) => n.includes('Hattusa'))).toBe(true);
+  });
+
+  it('includes all 8 Stage 3 kingdom-signature dispatches properly gated per kingdom', () => {
+    const stage3Ids: Record<string, string[]> = {
+      ugarit: ['ugarit_rashap_abu_silver_vault', 'ugarit_amurru_border_defectors'],
+      hattusa: ['hattusa_kaska_pass_ambush', 'hattusa_iron_monopoly_hearth'],
+      egypt: ['egypt_deir_el_medina_walkout', 'egypt_delta_mouth_chain'],
+      alashiya: ['alashiya_lukka_ransom_galley', 'alashiya_enkomi_refugee_smiths'],
+    };
+
+    for (const [kingdom, ids] of Object.entries(stage3Ids)) {
+      for (const id of ids) {
+        const tpl = DISPATCH_TEMPLATES.find((d) => d.id === id);
+        expect(tpl, `Missing dispatch ${id}`).toBeDefined();
+        expect(tpl?.kingdomOnly).toContain(kingdom);
+        expect(tpl?.choices.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
 });

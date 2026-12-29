@@ -25,7 +25,7 @@ export function TopArchiveBar() {
   const toggleLighting25D = useGameStore((s) => s.toggleLighting25D);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const toggleAmbience = useGameStore((s) => s.toggleAmbience);
-  const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const setSettingsMenuOpen = useGameStore((s) => s.setSettingsMenuOpen);
 
   const forecast = computeTurnForecast(game);
   const literacyTier = game.pillars.literacy.tier;
@@ -220,8 +220,8 @@ export function TopArchiveBar() {
             type="button"
             id="btn-menu-title"
             className="btn-subtle btn-with-medallion"
-            onClick={returnToTitle}
-            title="Return to Title Screen & Kingdom Selection"
+            onClick={() => setSettingsMenuOpen(true)}
+            title="Open Royal Archive Settings & Pause Menu"
           >
             {getUiSprite('util_menu') && (
               <img src={getUiSprite('util_menu')!} alt="" aria-hidden="true" className="util-medallion-icon" />
