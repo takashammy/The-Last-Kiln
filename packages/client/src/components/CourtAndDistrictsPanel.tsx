@@ -109,8 +109,8 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
       )}
 
       {/* 5 CITADEL DISTRICTS */}
-      <section className="panel-surface" style={{ padding: '14px 16px' }} aria-label="Citadel Districts">
-        <div className="stepper-row" style={{ marginBlockEnd: '10px', flexWrap: 'wrap' }}>
+      <section className="panel-surface" aria-label="Citadel Districts">
+        <div className="stepper-row" style={{ marginBlockEnd: '10px', flexWrap: 'wrap', gap: '8px' }}>
           <div>
             <h2 className="panel-title">Citadel Districts (5 Quarters)</h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -118,6 +118,19 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                 ? `Fortify districts (${DISTRICT_FORTIFY_COST.timber} Timber, ${DISTRICT_FORTIFY_COST.silver} Silver) for lasting passive bonuses and minister loyalty.`
                 : 'Cannibalize standing districts for desperate emergency salvage—permanently weakening their output and angering their minister.'}
             </p>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <span className="status-chip" data-status="fortified">
+              {Object.values(game.districts).filter((d) => d.status === 'fortified').length} FORTIFIED
+            </span>
+            <span className="status-chip" data-status="intact">
+              {Object.values(game.districts).filter((d) => d.status === 'intact').length} STANDING
+            </span>
+            {Object.values(game.districts).some((d) => d.status === 'cannibalized' || d.status === 'ruined') && (
+              <span className="status-chip" data-status="cannibalized">
+                {Object.values(game.districts).filter((d) => d.status === 'cannibalized' || d.status === 'ruined').length} SALVAGED
+              </span>
+            )}
           </div>
         </div>
 
@@ -189,13 +202,27 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
       </section>
 
       {/* 5-MINISTER LIVING ROYAL COURT */}
-      <section className="panel-surface" style={{ padding: '14px 16px' }} aria-label="The Living Royal Court">
-        <div className="stepper-row" style={{ marginBlockEnd: '10px', flexWrap: 'wrap' }}>
+      <section className="panel-surface" aria-label="The Living Royal Court">
+        <div className="stepper-row" style={{ marginBlockEnd: '10px', flexWrap: 'wrap', gap: '8px' }}>
           <div>
             <h2 className="panel-title">The Living Royal Court (5 Ministers)</h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               Dismantling Pillars or cannibalizing Districts angers advisors. Plotting ministers (&lt;25 loyalty) spark Palace Conspiracies.
             </p>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <span className="status-chip" data-status="loyal">
+              {Object.values(game.ministers).filter((m) => m.status === 'loyal').length} LOYAL
+            </span>
+            {Object.values(game.ministers).some((m) => m.status === 'plotting') ? (
+              <span className="status-chip" data-status="plotting">
+                {Object.values(game.ministers).filter((m) => m.status === 'plotting').length} PLOTTING — CONSPIRACY RISK
+              </span>
+            ) : (
+              <span className="status-chip" data-status="intact">
+                COURT ORDER STABLE
+              </span>
+            )}
           </div>
         </div>
 
