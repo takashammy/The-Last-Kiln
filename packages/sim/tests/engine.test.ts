@@ -6,10 +6,12 @@ import {
   CRISIS_VARIANTS,
   DISPATCH_TEMPLATES,
   DROP2_STORY_CHAINS,
+  DROP3_KINGDOM_DISPATCHES,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
   NEIGHBOR_STATUS_CHRONICLES,
+  PALACE_DECREES,
   SCENARIO_REGISTRY,
   SEASONAL_WEATHER_CHRONICLES,
   type GameAction,
@@ -603,6 +605,26 @@ describe('@last-kiln/sim deterministic headless engine', () => {
       for (const req of d.requiresFlags ?? []) {
         expect(producedFlags.has(req), `Flag "${req}" required by ${d.id} has no producer`).toBe(true);
       }
+    }
+  });
+
+  it('includes 40 Drop 3 kingdom-exclusive dispatches and 28 palace decrees with 3+ signatures per kingdom', () => {
+    expect(DROP3_KINGDOM_DISPATCHES.length).toBe(40);
+    expect(PALACE_DECREES.length).toBeGreaterThanOrEqual(28);
+    const kingdoms = ['ugarit', 'hattusa', 'egypt', 'alashiya'] as const;
+    for (const k of kingdoms) {
+      const exclusiveDecrees = PALACE_DECREES.filter(
+        (dec) => dec.kingdomOnly?.length === 1 && dec.kingdomOnly[0] === k,
+      );
+      expect(exclusiveDecrees.length, `${k} exclusive decrees`).toBeGreaterThanOrEqual(3);
+      const exclusiveDispatches = DISPATCH_TEMPLATES.filter(
+        (tpl) => tpl.kingdomOnly?.includes(k),
+      );
+      expect(exclusiveDispatches.length, `${k} exclusive dispatches`).toBeGreaterThanOrEqual(20);
+      const drop3PerKingdom = DROP3_KINGDOM_DISPATCHES.filter(
+        (tpl) => tpl.kingdomOnly?.length === 1 && tpl.kingdomOnly[0] === k,
+      );
+      expect(drop3PerKingdom.length, `${k} Drop 3 dispatches`).toBe(10);
     }
   });
 });
