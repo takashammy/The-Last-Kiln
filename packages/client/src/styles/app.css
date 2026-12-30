@@ -3509,7 +3509,7 @@
 
   /* 8. Responsive Top Bar for 16:9 Laptops & Standard Widescreen (<= 1760px) */
   @media (max-width: 1760px) {
-    .top-archive-bar {
+    .archive-header {
       gap: 5px;
       padding: 4px 10px;
     }
@@ -3581,6 +3581,89 @@
     .util-medallion-icon {
       inline-size: 14px;
       block-size: 14px;
+    }
+  }
+
+  /* Tighter Top Archive Bar for 1440px–1560px so long kingdom names + T3 fuzzy labels never clip Sound/Menu */
+  @media (max-width: 1560px) {
+    .archive-header {
+      gap: 4px;
+      padding: 4px 8px;
+    }
+
+    .archive-brand {
+      gap: 4px;
+    }
+
+    .archive-brand h1 {
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .archive-brand > div:first-child {
+      gap: 5px !important;
+      padding: 1px 4px;
+      border-width: 3px 6px;
+    }
+
+    .archive-date-chip {
+      padding: 2px 5px;
+      font-size: 0.65rem;
+      gap: 3px;
+    }
+
+    .resource-strip {
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .resource-cell {
+      padding: 2px 4px 2px 2px;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .resource-bowl-slot,
+    .resource-bowl-slot img {
+      inline-size: 20px !important;
+      block-size: 20px !important;
+    }
+
+    .resource-name {
+      font-size: 0.52rem;
+    }
+
+    .resource-val {
+      font-size: 0.64rem;
+      gap: 2px;
+      white-space: nowrap;
+    }
+
+    .header-meters {
+      gap: 3px;
+    }
+
+    .meter-pill {
+      padding: 2px 4px;
+      font-size: 0.62rem;
+      gap: 2px;
+    }
+
+    .header-controls {
+      gap: 2px;
+    }
+
+    .header-controls .btn-subtle {
+      padding: 2px 5px;
+      font-size: 0.6rem;
+      gap: 2px;
+      min-block-size: 26px;
+      white-space: nowrap;
+    }
+
+    .util-medallion-icon {
+      inline-size: 13px;
+      block-size: 13px;
     }
   }
 
@@ -4390,7 +4473,7 @@
 
   /* Fit entire top archive bar including MENU button cleanly at 1280px width */
   @media (max-width: 1360px) {
-    .top-archive-bar {
+    .archive-header {
       gap: 3px;
       padding: 3px 6px;
     }
