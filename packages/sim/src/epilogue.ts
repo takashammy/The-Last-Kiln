@@ -414,6 +414,21 @@ export const EPILOGUE_STRATUM_CATALOG: readonly EpilogueStratumEntry[] = [
     render: () =>
       `Bridal Dowry Tablets: Inventory lists of lapis beads, linen robes, and diplomatic rings reveal a desperate dynastic marriage sealed beneath falling walls.`,
   },
+  {
+    id: 'flag_alphabet_reformed',
+    priority: 95,
+    predicate: (s) =>
+      s.narrativeFlags.includes('alphabet_reformed') || s.writingScript === 'alphabet',
+    render: () =>
+      `Cradle of the Alphabet: Excavation revealed sleek 22-letter coastal script replacing 600-sign cuneiform—preserved verbatim as humanity’s earliest alphabetic archive.`,
+  },
+  {
+    id: 'flag_solar_eclipse_endured',
+    priority: 83,
+    predicate: (s) => s.narrativeFlags.includes('solar_eclipse_endured'),
+    render: () =>
+      `The Darkened Sun Tablet: An astronomical note records the noon sky turning to bronze, paired with royal decrees holding the terrified city calm.`,
+  },
   // Districts, refugees, federates, ministers, Iron Rebirth & literacy
   {
     id: 'refugees_quarter',

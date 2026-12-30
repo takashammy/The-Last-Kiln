@@ -185,6 +185,31 @@ export function PalaceDecreesStage() {
         <CourtAndDistrictsPanel mode="decrees" />
       ) : (
         <>
+          {(game.writingScript !== 'alphabet' &&
+            (game.pillars.literacy.tier <= 3 || game.turn >= 8)) && (
+            <div className="script-reform-banner">
+              <div>
+                <div className="decree-kicker" style={{ color: '#245848' }}>
+                  RADICAL LITERACY GAMBLE • BIRTH OF THE ALPHABET
+                </div>
+                <strong className="display-font" style={{ fontSize: '0.96rem' }}>
+                  Enact the 22-Letter Coastal Alphabet
+                </strong>
+                <div style={{ fontSize: '0.76rem', color: 'var(--ink-700)' }}>
+                  Permanently halts Literacy decay &amp; restores Tier 4 clarity — angers priests (-25 Archivist Loyalty, -14 Mandate) and sparks a Throne Room Clash.
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btn-enact-script-reform"
+                className="btn-primary-cta"
+                onClick={() => dispatch({ type: 'ENACT_SCRIPT_REFORM' })}
+              >
+                Adopt 22-Letter Alphabet
+              </button>
+            </div>
+          )}
+
           {/* Projected Shortfalls & Forced Pillar Collapses */}
           {(forecast.warnings.length > 0 || game.pendingPillarDowngrades.length > 0) && (
         <div

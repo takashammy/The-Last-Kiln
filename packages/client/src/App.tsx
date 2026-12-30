@@ -7,6 +7,7 @@ import { DismantleDialog } from './components/DismantleDialog';
 import { EpilogueView } from './components/EpilogueView';
 import { FirstTurnGuide } from './components/FirstTurnGuide';
 import { KilnDeskStage } from './components/KilnDeskStage';
+import { OracleModal } from './components/OracleModal';
 import { PalaceDecreesStage } from './components/PalaceDecreesStage';
 import { PhaseFooter } from './components/PhaseFooter';
 import { PillarRail } from './components/PillarRail';
@@ -140,6 +141,7 @@ export function App() {
         <ArchiveDrawerDialog />
         <SettingsMenuDialog />
         <CourtClashModal />
+        <OracleModal />
         <div className="decay-vignette" aria-hidden="true" />
         {kilnFlashing && <div className="kiln-flash-overlay" aria-hidden="true" />}
 

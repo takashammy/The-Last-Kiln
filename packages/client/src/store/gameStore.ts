@@ -3,7 +3,9 @@ import {
   applyAction,
   createInitialHeirs,
   createInitialState,
+  DEFAULT_CUSTOM_SEAL,
   type CampaignMode,
+  type CustomSealConfig,
   type GameAction,
   type GameState,
   type KingdomId,
@@ -70,6 +72,18 @@ function loadSavedState(): GameState | null {
           witnessPairs: [],
         };
       }
+      if (!parsed.customSeal) {
+        parsed.customSeal = { ...DEFAULT_CUSTOM_SEAL };
+      }
+      if (!parsed.rituals) {
+        parsed.rituals = {
+          sealRecarvedInEra: false,
+          scriptReformEnacted: false,
+          activeOracle: null,
+          activeEclipse: null,
+          eclipseOccurred: false,
+        };
+      }
       return parsed;
     }
     return null;
@@ -113,6 +127,7 @@ export interface ClientStore {
     mode: CampaignMode;
     seed: string;
     omens: OmenId[];
+    customSeal?: CustomSealConfig;
   }) => void;
   resumeSavedCampaign: () => void;
   returnToTitle: () => void;
@@ -159,8 +174,8 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   kilnFlashing: false,
   liveAnnouncement: '',
 
-  startNewCampaign: ({ kingdomId, mode, seed, omens }) => {
-    const next = createInitialState({ kingdomId, mode, seed, omens });
+  startNewCampaign: ({ kingdomId, mode, seed, omens, customSeal }) => {
+    const next = createInitialState({ kingdomId, mode, seed, omens, customSeal });
     persistState(next);
     soundEngine.playKilnFire();
     soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);

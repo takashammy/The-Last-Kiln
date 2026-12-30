@@ -31,7 +31,7 @@ export function getIronResearchCost(state: GameState): { timber: number; silver:
   const ministerDiscount = state.ministers?.foundryman?.status === 'loyal' ? 4 : 0;
   return {
     timber: Math.max(16, timberBase - foundryDiscount - ministerDiscount),
-    silver: 20,
+    silver: Math.max(8, 20 - (state.customSeal?.craft === 'anvil' ? 8 : 0)),
     pipsGain: state.mode === 'slice_6y' ? 2 : 1,
   };
 }
@@ -120,6 +120,7 @@ export function getEffectiveRoutePiracy(state: GameState, route: TradeRouteState
     if (state.pillars.maritime.tier === 2) risk += 0.26;
     if (state.districts?.harbor_quay?.status === 'fortified') risk -= 0.08;
     if (state.ministers?.admiral?.status === 'loyal') risk -= 0.06;
+    if (state.customSeal?.craft === 'cedar_hull') risk -= 0.08;
   }
   if (route.status === 'strained') risk += 0.12;
   risk -= route.escortAssigned * 0.22;
@@ -389,6 +390,7 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   const heirWallBonus = (state.courtIntrigue?.heirs ?? []).filter(
     (h) => h.status === 'leading_wall',
   ).length * 9;
+  const baalMult = state.customSeal?.authority === 'baal' ? 1.1 : 1.0;
   const homeDefensePower = Math.round(
     ((galleysHome * 12 + chariotsHome * 15 + Math.max(0, projected.bronze) * 0.45) * combatMult +
       federateBonus +
@@ -398,7 +400,8 @@ export function computeTurnForecast(state: GameState): TurnForecast {
       scoutBonus +
       heirWallBonus) *
       wallFactor *
-      egyptBonus,
+      egyptBonus *
+      baalMult,
   );
 
   // Check imminent Sea Peoples wave

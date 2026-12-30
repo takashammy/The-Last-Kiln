@@ -7,6 +7,11 @@ import {
 import { PALACE_DECREES } from './data/decrees.js';
 import { DISPATCH_TEMPLATES, type DispatchTemplate } from './data/dispatches.js';
 import { createInitialHeirs, THRONE_ROOM_CLASHES } from './data/royalHousehold.js';
+import {
+  DEFAULT_CUSTOM_SEAL,
+  LIVER_ORACLE_SEEDS,
+  SOLAR_ECLIPSE_EVENT,
+} from './data/sealAndOracle.js';
 import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
 import { buildAlternateMythQuotes, buildEpilogueReport } from './epilogue.js';
 import {
@@ -47,6 +52,7 @@ import type {
   CounterOfferQuantity,
   CounterOfferSubstitute,
   CrisisEvent,
+  CustomSealConfig,
   DistrictId,
   FiredTabletRecord,
   GameAction,
@@ -74,6 +80,7 @@ export interface NewGameConfig {
   mode?: CampaignMode;
   seed?: string;
   omens?: OmenId[];
+  customSeal?: CustomSealConfig;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -356,6 +363,14 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       heirs: createInitialHeirs(kingdomId),
       scribeFocusLens: 'ledger',
       witnessPairs: [],
+    },
+    customSeal: config.customSeal ? { ...config.customSeal } : { ...DEFAULT_CUSTOM_SEAL },
+    rituals: {
+      sealRecarvedInEra: false,
+      scriptReformEnacted: false,
+      activeOracle: null,
+      activeEclipse: null,
+      eclipseOccurred: false,
     },
 
     activeDispatches: [],
@@ -1324,6 +1339,37 @@ function advanceSeasonAndDominoes(state: GameState): void {
     }
     state.courtIntrigue.witnessPairs = [];
   }
+  if (state.customSeal) {
+    if (state.customSeal.authority === 'maat') {
+      state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
+    }
+    if (state.customSeal.legacy === 'scroll_stylus') {
+      applyPillarStabilityDelta(state, 'literacy', 4);
+    }
+  }
+  if (state.rituals) {
+    if (state.writingScript === 'alphabet') {
+      state.pillars.literacy.tier = 4;
+      state.pillars.literacy.stability = Math.max(state.pillars.literacy.stability, 88);
+    }
+    if (
+      !state.rituals.activeOracle &&
+      state.season === 'spring' &&
+      state.yearIndex >= 2
+    ) {
+      const [oracleSeed, nextOraclePrng] = pick(state.prng, LIVER_ORACLE_SEEDS);
+      state.prng = nextOraclePrng;
+      state.rituals.activeOracle = { ...oracleSeed, turn: state.turn };
+    }
+    if (
+      !state.rituals.eclipseOccurred &&
+      !state.rituals.activeEclipse &&
+      (state.turn === 14 || state.globalCollapseIndex >= 55)
+    ) {
+      state.rituals.eclipseOccurred = true;
+      state.rituals.activeEclipse = { ...SOLAR_ECLIPSE_EVENT, turn: state.turn };
+    }
+  }
   if (state.warTable) {
     state.warTable.scoutSkiffsUsedThisTurn = 0;
     state.warTable.reroutedConvoysThisTurn = false;
@@ -1438,6 +1484,8 @@ export function evaluateCounterOfferReception(
   if (condition === 'tin_road') score -= 10;
   else if (condition === 'naval_escort') score -= 6;
   else if (condition === 'royal_pledge') score -= 4;
+
+  if (state.customSeal?.craft === 'scales') score += 12;
 
   const acceptChance = clamp(Math.round(score), 12, 95);
   const rating: ReceptionRating =
@@ -1688,7 +1736,8 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           0.18 +
             state.diplomacy.whisperHeat * 0.006 -
             (archivistLoyal ? 0.14 : 0) -
-            (state.pillars.literacy.tier >= 4 ? 0.08 : 0),
+            (state.pillars.literacy.tier >= 4 ? 0.08 : 0) -
+            (state.customSeal?.legacy === 'veiled_serpent' ? 0.15 : 0),
           0.08,
           0.78,
         );
@@ -2678,6 +2727,101 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           'Scribes gilded wet clay into imperial triumph (+10 Mandate; risks backfire if walls breach).',
         );
       }
+      return state;
+    }
+
+    case 'RECARVE_CYLINDER_SEAL': {
+      if (state.rituals?.sealRecarvedInEra) return prevState;
+      state.customSeal = { ...action.seal };
+      state.rituals.sealRecarvedInEra = true;
+      state.turnEventsLog.push('Royal stone-cutter engraved a new dynastic cylinder seal.');
+      return state;
+    }
+
+    case 'ENACT_SCRIPT_REFORM': {
+      if (state.rituals?.scriptReformEnacted || state.writingScript === 'alphabet') return prevState;
+      if (state.pillars.literacy.tier > 3 && state.turn < 8) return prevState;
+      state.rituals.scriptReformEnacted = true;
+      state.writingScript = 'alphabet';
+      state.pillars.literacy.tier = 4;
+      state.pillars.literacy.stability = 92;
+      state.legitimacy = clamp(state.legitimacy - 14, 0, 100);
+      state.ministers.archivist.loyalty = clamp(state.ministers.archivist.loyalty - 25, 0, 100);
+      state.ministers.archivist.status = getMinisterStatusFromLoyalty(state.ministers.archivist.loyalty);
+      if (!state.narrativeFlags.includes('alphabet_reformed')) {
+        state.narrativeFlags.push('alphabet_reformed');
+      }
+      state.courtIntrigue.activeClash = {
+        id: 'clash_alphabet_reform',
+        title: 'Uproar Over the 22-Letter Alphabet',
+        ministerA: 'archivist',
+        ministerB: 'steward',
+        body: 'The Chief Archivist trembles in fury as harbor merchants read royal tax tablets in a single afternoon using the new 22-letter coastal script.',
+        labelA: 'Placate Priests & Scribes',
+        labelB: 'Empower Merchant Literacy',
+        compromiseCostSilver: 30,
+      };
+      recordTablet(
+        state,
+        'Birth of the 22-Letter Alphabet',
+        'We cast aside six hundred palace signs so every ship-captain and smith might preserve our memory.',
+        'pivot',
+      );
+      state.turnEventsLog.push(
+        'SCRIPT REFORM: 22-Letter Coastal Alphabet enacted! Literacy restored & decay halted (-25 Archivist Loyalty, -14 Mandate).',
+      );
+      return state;
+    }
+
+    case 'RESOLVE_LIVER_ORACLE': {
+      const oracle = state.rituals?.activeOracle;
+      if (!oracle) return prevState;
+      if (action.choice === 'dismiss_priests') {
+        state.stockpile.silver += 15;
+        state.legitimacy = clamp(state.legitimacy - 5, 0, 100);
+        state.turnEventsLog.push('Dismissed the clay-liver priests (+15 Silver, -5 Mandate).');
+      } else {
+        const picked = action.choice === 'heed_a' ? 'a' : 'b';
+        if (picked === oracle.realOmen) {
+          state.citadelIntegrity = clamp(state.citadelIntegrity + 6, 0, 100);
+          state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+          state.turnEventsLog.push(`Clay Liver Oracle proved true! Prepared defenses (+6 Walls, +6 Mandate).`);
+        } else {
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 15);
+          state.legitimacy = clamp(state.legitimacy - 4, 0, 100);
+          state.turnEventsLog.push(`Heeded a false temple omen (-15 Grain spent chasing shadows, -4 Mandate).`);
+        }
+      }
+      state.rituals.activeOracle = null;
+      return state;
+    }
+
+    case 'RESOLVE_SOLAR_ECLIPSE': {
+      const eclipse = state.rituals?.activeEclipse;
+      if (!eclipse) return prevState;
+      if (action.choice === 'penitence') {
+        state.stockpile.grain = Math.max(0, state.stockpile.grain - 25);
+        state.legitimacy = clamp(state.legitimacy + 12, 0, 100);
+        state.turnEventsLog.push('Temple penitence calmed the darkened city (-25 Grain, +12 Mandate).');
+      } else if (action.choice === 'scholar_calm') {
+        applyPillarStabilityDelta(state, 'literacy', 10);
+        state.legitimacy = clamp(state.legitimacy + 8, 0, 100);
+        state.turnEventsLog.push('Scribes explained the shadowed sun with calm records (+10 Literacy, +8 Mandate).');
+      } else {
+        state.stockpile.silver += 30;
+        state.legitimacy = clamp(state.legitimacy - 8, 0, 100);
+        state.turnEventsLog.push('Exploited eclipse awe to collect emergency vows (+30 Silver, -8 Mandate).');
+      }
+      if (!state.narrativeFlags.includes('solar_eclipse_endured')) {
+        state.narrativeFlags.push('solar_eclipse_endured');
+      }
+      recordTablet(
+        state,
+        'The Day the Sun Was Swallowed',
+        'At noon the sky turned bronze, yet the royal house kept the kiln burning through the dark.',
+        'crisis',
+      );
+      state.rituals.activeEclipse = null;
       return state;
     }
 

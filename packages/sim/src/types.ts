@@ -7,6 +7,7 @@ export type WritingScript =
   | 'linear_b'
   | 'hieratic'
   | 'phoenician'
+  | 'alphabet'
   | 'nomad_tallies';
 export type ScenarioPackId =
   | 'bronze_collapse_base'
@@ -380,6 +381,41 @@ export interface CourtIntrigueState {
   witnessPairs: WitnessCrossExam[];
 }
 
+export type SealAuthorityMotif = 'baal' | 'maat' | 'lions';
+export type SealCraftMotif = 'scales' | 'anvil' | 'cedar_hull';
+export type SealLegacyMotif = 'open_gate' | 'scroll_stylus' | 'veiled_serpent';
+
+export interface CustomSealConfig {
+  authority: SealAuthorityMotif;
+  craft: SealCraftMotif;
+  legacy: SealLegacyMotif;
+}
+
+export interface ActiveLiverOracle {
+  id: string;
+  turn: number;
+  title: string;
+  prophecyA: string;
+  prophecyB: string;
+  realOmen: 'a' | 'b';
+  scholarlyClue: string;
+}
+
+export interface ActiveSolarEclipse {
+  id: string;
+  turn: number;
+  title: string;
+  description: string;
+}
+
+export interface RitualsAndSealState {
+  sealRecarvedInEra: boolean;
+  scriptReformEnacted: boolean;
+  activeOracle: ActiveLiverOracle | null;
+  activeEclipse: ActiveSolarEclipse | null;
+  eclipseOccurred: boolean;
+}
+
 export interface CollapseSeedProfile {
   seed: string;
   droughtPeakTurn: number;
@@ -568,6 +604,8 @@ export interface GameState {
   kilnState: KilnFoundryState;
   diplomacy: DiplomacyState;
   courtIntrigue: CourtIntrigueState;
+  customSeal: CustomSealConfig;
+  rituals: RitualsAndSealState;
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
@@ -617,6 +655,10 @@ export type GameAction =
     }
   | { type: 'SET_SCRIBE_FOCUS_LENS'; lens: ScribeFocusLens }
   | { type: 'CROSS_EXAMINE_WITNESS'; dispatchId: string; pick: 'a' | 'b' }
+  | { type: 'RECARVE_CYLINDER_SEAL'; seal: CustomSealConfig }
+  | { type: 'ENACT_SCRIPT_REFORM' }
+  | { type: 'RESOLVE_LIVER_ORACLE'; choice: 'heed_a' | 'heed_b' | 'dismiss_priests' }
+  | { type: 'RESOLVE_SOLAR_ECLIPSE'; choice: 'penitence' | 'scholar_calm' | 'exploit_awe' }
   | { type: 'ADVANCE_TO_RELIEF_MAP' }
   | { type: 'SET_BRONZE_BATCHES'; batches: number; useScrap?: boolean }
   | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }

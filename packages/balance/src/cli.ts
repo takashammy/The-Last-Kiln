@@ -172,6 +172,20 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
     });
   }
 
+  // Resolve Wave E Liver Oracle / Solar Eclipse if active
+  if (s.rituals?.activeOracle) {
+    s = applyAction(s, {
+      type: 'RESOLVE_LIVER_ORACLE',
+      choice: s.pillars.literacy.tier >= 3 ? 'heed_a' : 'dismiss_priests',
+    });
+  }
+  if (s.rituals?.activeEclipse) {
+    s = applyAction(s, {
+      type: 'RESOLVE_SOLAR_ECLIPSE',
+      choice: s.pillars.literacy.tier >= 3 ? 'scholar_calm' : 'penitence',
+    });
+  }
+
   // Phase 4: Reckoning & Kiln
   if (s.phase === 'seasons_reckoning') {
     let crisisGuard = 0;

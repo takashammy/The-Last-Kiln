@@ -1,14 +1,23 @@
 import { useState } from 'react';
 import {
+  DEFAULT_CUSTOM_SEAL,
   generateSeedCode,
   KINGDOMS,
   SCENARIO_REGISTRY,
+  SEAL_AUTHORITY_MOTIFS,
+  SEAL_CRAFT_MOTIFS,
+  SEAL_LEGACY_MOTIFS,
   type CampaignMode,
+  type CustomSealConfig,
   type KingdomId,
   type OmenId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
-import { getDlcCrestSprite, getKingdomPlaqueSprite } from '../assets/assetManifest';
+import {
+  getDlcCrestSprite,
+  getKingdomPlaqueSprite,
+  getVerdictStampSprite,
+} from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
 
 const KINGDOM_IDS: KingdomId[] = ['ugarit', 'hattusa', 'egypt', 'alashiya'];
@@ -53,6 +62,7 @@ export function TitleScreen() {
   const [mode, setMode] = useState<CampaignMode>('slice_6y');
   const [seed, setSeed] = useState<string>(() => generateSeedCode(1192));
   const [omens, setOmens] = useState<OmenId[]>([]);
+  const [customSeal, setCustomSeal] = useState<CustomSealConfig>({ ...DEFAULT_CUSTOM_SEAL });
 
   const toggleOmen = (id: OmenId) => {
     setOmens((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
@@ -87,7 +97,7 @@ export function TitleScreen() {
             type="button"
             id="btn-start-campaign"
             className="kiln-btn"
-            onClick={() => startNewCampaign({ kingdomId, mode, seed, omens })}
+            onClick={() => startNewCampaign({ kingdomId, mode, seed, omens, customSeal })}
           >
             Begin Reign as {KINGDOMS[kingdomId].name} →
           </button>
@@ -241,6 +251,63 @@ export function TitleScreen() {
           </div>
         </div>
       </section>
+
+      <details className="seal-carver-disclosure" open>
+        <summary>
+          <span>4. Carve Your Royal Cylinder Seal (3 Bands • Passive Dynasty Bonuses)</span>
+          <span className="disclosure-hint">Click to toggle ▾</span>
+        </summary>
+        <div className="seal-carver-grid">
+          <div className="seal-band-col">
+            <span className="decree-kicker" style={{ color: '#e2a45a' }}>AUTHORITY BAND</span>
+            {SEAL_AUTHORITY_MOTIFS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                id={`btn-seal-auth-${m.id}`}
+                className="seal-motif-btn"
+                aria-pressed={customSeal.authority === m.id}
+                onClick={() => setCustomSeal((s) => ({ ...s, authority: m.id }))}
+              >
+                {getVerdictStampSprite(m.sprite) && <img src={getVerdictStampSprite(m.sprite)!} alt="" />}
+                <span><strong>{m.label}</strong><br /><span style={{ opacity: 0.8 }}>{m.bonus}</span></span>
+              </button>
+            ))}
+          </div>
+          <div className="seal-band-col">
+            <span className="decree-kicker" style={{ color: '#e2a45a' }}>CRAFT &amp; TRADE BAND</span>
+            {SEAL_CRAFT_MOTIFS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                id={`btn-seal-craft-${m.id}`}
+                className="seal-motif-btn"
+                aria-pressed={customSeal.craft === m.id}
+                onClick={() => setCustomSeal((s) => ({ ...s, craft: m.id }))}
+              >
+                {getVerdictStampSprite(m.sprite) && <img src={getVerdictStampSprite(m.sprite)!} alt="" />}
+                <span><strong>{m.label}</strong><br /><span style={{ opacity: 0.8 }}>{m.bonus}</span></span>
+              </button>
+            ))}
+          </div>
+          <div className="seal-band-col">
+            <span className="decree-kicker" style={{ color: '#e2a45a' }}>LEGACY BAND</span>
+            {SEAL_LEGACY_MOTIFS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                id={`btn-seal-legacy-${m.id}`}
+                className="seal-motif-btn"
+                aria-pressed={customSeal.legacy === m.id}
+                onClick={() => setCustomSeal((s) => ({ ...s, legacy: m.id }))}
+              >
+                {getVerdictStampSprite(m.sprite) && <img src={getVerdictStampSprite(m.sprite)!} alt="" />}
+                <span><strong>{m.label}</strong><br /><span style={{ opacity: 0.8 }}>{m.bonus}</span></span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </details>
 
       <details className="title-roadmap-disclosure">
         <summary>

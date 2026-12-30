@@ -1047,4 +1047,58 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     s = applyAction(s, { type: 'RESOLVE_CRISIS_STANCE', stanceId: act2Id });
     expect(s.activeCrisis?.resolvedStanceId).toBe(act2Id);
   });
+
+  it('supports Wave E: custom cylinder seals, 22-Letter Alphabet reform, Clay Liver Oracle, and Solar Eclipse', () => {
+    let s = createInitialState({
+      kingdomId: 'ugarit',
+      mode: 'full_12y',
+      seed: 'KILN-WAVEE-1',
+      customSeal: { authority: 'baal', craft: 'anvil', legacy: 'veiled_serpent' },
+    });
+    expect(s.customSeal.authority).toBe('baal');
+    expect(s.customSeal.craft).toBe('anvil');
+
+    // Recarve allowed once per era
+    s = applyAction(s, {
+      type: 'RECARVE_CYLINDER_SEAL',
+      seal: { authority: 'maat', craft: 'scales', legacy: 'scroll_stylus' },
+    });
+    expect(s.customSeal.authority).toBe('maat');
+    expect(s.rituals.sealRecarvedInEra).toBe(true);
+
+    // 22-Letter Alphabet reform restores Literacy to T4, sets flag, and spawns clash
+    s.pillars.literacy.tier = 2;
+    s.pillars.literacy.stability = 30;
+    s = applyAction(s, { type: 'ENACT_SCRIPT_REFORM' });
+    expect(s.writingScript).toBe('alphabet');
+    expect(s.pillars.literacy.tier).toBe(4);
+    expect(s.narrativeFlags).toContain('alphabet_reformed');
+    expect(s.courtIntrigue.activeClash?.id).toBe('clash_alphabet_reform');
+
+    // Clay Liver Oracle resolution
+    s.rituals.activeOracle = {
+      id: 'oracle_test',
+      turn: s.turn,
+      title: 'Test Oracle',
+      prophecyA: 'Raiders.',
+      prophecyB: 'Locusts.',
+      realOmen: 'a',
+      scholarlyClue: 'Western birds.',
+    };
+    const wallsBefore = s.citadelIntegrity;
+    s = applyAction(s, { type: 'RESOLVE_LIVER_ORACLE', choice: 'heed_a' });
+    expect(s.rituals.activeOracle).toBeNull();
+    expect(s.citadelIntegrity).toBeGreaterThanOrEqual(wallsBefore);
+
+    // Solar Eclipse resolution
+    s.rituals.activeEclipse = {
+      id: 'eclipse_test',
+      turn: s.turn,
+      title: 'Test Eclipse',
+      description: 'Dark noon.',
+    };
+    s = applyAction(s, { type: 'RESOLVE_SOLAR_ECLIPSE', choice: 'scholar_calm' });
+    expect(s.rituals.activeEclipse).toBeNull();
+    expect(s.narrativeFlags).toContain('solar_eclipse_endured');
+  });
 });
