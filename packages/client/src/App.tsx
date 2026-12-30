@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { KINGDOMS } from '@last-kiln/sim';
 import type { SceneBackdropKey } from './assets/assetManifest';
 import { ArchiveDrawerDialog } from './components/ArchiveDrawerDialog';
 import { CourtClashModal } from './components/CourtClashModal';
 import { DismantleDialog } from './components/DismantleDialog';
 import { EpilogueView } from './components/EpilogueView';
+import { ExcavationTrenchView } from './components/ExcavationTrenchView';
 import { FirstTurnGuide } from './components/FirstTurnGuide';
 import { KilnDeskStage } from './components/KilnDeskStage';
 import { OracleModal } from './components/OracleModal';
@@ -27,10 +28,14 @@ export function App() {
   const lighting25D = useGameStore((s) => s.lighting25D);
   const kilnFlashing = useGameStore((s) => s.kilnFlashing);
   const liveAnnouncement = useGameStore((s) => s.liveAnnouncement);
+  const [excavationDone, setExcavationDone] = useState(false);
 
   // Keep viewport cleanly anchored to Top Archive Bar on screen & phase transitions
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (game.phase !== 'epilogue') {
+      setExcavationDone(false);
+    }
   }, [screen, game.phase]);
 
   // Sync dynamic document title per Modern Web Guidance SPA accessibility best practice
@@ -96,7 +101,11 @@ export function App() {
     return (
       <>
         {backdrop}
-        <EpilogueView />
+        {excavationDone ? (
+          <EpilogueView />
+        ) : (
+          <ExcavationTrenchView onComplete={() => setExcavationDone(true)} />
+        )}
         <div className="visually-hidden" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
         </div>

@@ -429,6 +429,13 @@ export const EPILOGUE_STRATUM_CATALOG: readonly EpilogueStratumEntry[] = [
     render: () =>
       `The Darkened Sun Tablet: An astronomical note records the noon sky turning to bronze, paired with royal decrees holding the terrified city calm.`,
   },
+  {
+    id: 'flag_ghost_dynasty_echo',
+    priority: 82,
+    predicate: (s) => (s.ghostEchoes?.length ?? 0) > 0,
+    render: (s) =>
+      `Inherited Seal Echo: Stratigraphy shows trade goods stamped with the seal of an older fallen court (${s.ghostEchoes![0]!.ruler}), linking successive reigns across the ash.`,
+  },
   // Districts, refugees, federates, ministers, Iron Rebirth & literacy
   {
     id: 'refugees_quarter',

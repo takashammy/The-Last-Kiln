@@ -1101,4 +1101,30 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(s.rituals.activeEclipse).toBeNull();
     expect(s.narrativeFlags).toContain('solar_eclipse_endured');
   });
+
+  it('supports Wave F: cross-campaign Ghost Dynasty echoes reflected in epilogue stratum notes', () => {
+    const s = createInitialState({
+      kingdomId: 'egypt',
+      mode: 'slice_6y',
+      seed: 'KILN-WAVEF-1',
+      ghostEchoes: [
+        {
+          id: 'echo-ugarit-1',
+          kingdomId: 'ugarit',
+          ruler: 'King Ammurapi',
+          endingId: 'exodus_fleet',
+          endingTitle: 'The Cedar Ark Fleet',
+          customSeal: { authority: 'baal', craft: 'cedar_hull', legacy: 'open_gate' },
+          verdictId: 'honest_archive',
+          turnsSurvived: 24,
+        },
+      ],
+    });
+    expect(s.ghostEchoes?.length).toBe(1);
+    s.phase = 'seasons_reckoning';
+    s.activeCrisis = null;
+    s.citadelIntegrity = 0;
+    const ended = applyAction(s, { type: 'FIRE_KILN' });
+    expect(ended.epilogue?.archaeologistNotes?.some((n) => n.includes('King Ammurapi'))).toBe(true);
+  });
 });

@@ -57,6 +57,7 @@ import type {
   FiredTabletRecord,
   GameAction,
   GameState,
+  GhostDynastyEcho,
   KingdomId,
   MinisterId,
   NodeId,
@@ -81,6 +82,7 @@ export interface NewGameConfig {
   seed?: string;
   omens?: OmenId[];
   customSeal?: CustomSealConfig;
+  ghostEchoes?: GhostDynastyEcho[];
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -372,6 +374,7 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       activeEclipse: null,
       eclipseOccurred: false,
     },
+    ghostEchoes: config.ghostEchoes ?? [],
 
     activeDispatches: [],
     seenDispatchTemplates: [],
@@ -393,6 +396,25 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
   };
 
   state.activeDispatches = generateDispatchesForTurn(state);
+  if (state.ghostEchoes && state.ghostEchoes.length > 0) {
+    const echo = state.ghostEchoes[0]!;
+    if (echo.endingId === 'iron_dawn') {
+      state.ironPips = clamp(state.ironPips + 1, 0, 12);
+      state.turnEventsLog.push(
+        `GHOST ECHO: Traders arrive bearing iron slag stamped with ${echo.ruler}’s seal (+1 Iron Pip).`,
+      );
+    } else if (echo.endingId === 'exodus_fleet') {
+      state.stockpile.grain += 15;
+      state.refugeesSaved += 20;
+      state.turnEventsLog.push(
+        `GHOST ECHO: Survivors from ${echo.ruler}’s cedar ark fleet land with barley jars (+15 Grain, +20 Refugees).`,
+      );
+    } else {
+      state.turnEventsLog.push(
+        `GHOST ECHO: Scribes whisper warnings from the final decree of ${echo.ruler} (${echo.endingTitle}).`,
+      );
+    }
+  }
   return state;
 }
 
@@ -1344,7 +1366,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
       state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
     }
     if (state.customSeal.legacy === 'scroll_stylus') {
-      applyPillarStabilityDelta(state, 'literacy', 4);
+      applyPillarStabilityDelta(state, 'literacy', 2);
     }
   }
   if (state.rituals) {

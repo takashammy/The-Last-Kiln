@@ -57,9 +57,9 @@ export const LIVER_ORACLE_SEEDS: readonly Omit<ActiveLiverOracle, 'turn'>[] = [
   {
     id: 'oracle_split_lobe',
     title: 'Liver Omen: Forked Palace Lobe',
-    prophecyA: 'Whispered treason brews inside the inner scribe courtyard.',
-    prophecyB: 'The sea will recede and swallow the harbor breakwater.',
-    realOmen: 'a',
+    prophecyA: 'The sea will recede and swallow the harbor breakwater.',
+    prophecyB: 'Whispered treason brews inside the inner scribe courtyard.',
+    realOmen: 'b',
     scholarlyClue: 'Old records link the forked lobe mark to court rivalries, not earthquakes.',
   },
   {

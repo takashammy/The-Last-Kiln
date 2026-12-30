@@ -18,6 +18,7 @@ import {
   getKingdomPlaqueSprite,
   getVerdictStampSprite,
 } from '../assets/assetManifest';
+import { loadMetaArchive, setGhostEchoesEnabled } from '../store/metaArchive';
 import { SealMedallion } from './Glyphs';
 
 const KINGDOM_IDS: KingdomId[] = ['ugarit', 'hattusa', 'egypt', 'alashiya'];
@@ -63,6 +64,7 @@ export function TitleScreen() {
   const [seed, setSeed] = useState<string>(() => generateSeedCode(1192));
   const [omens, setOmens] = useState<OmenId[]>([]);
   const [customSeal, setCustomSeal] = useState<CustomSealConfig>({ ...DEFAULT_CUSTOM_SEAL });
+  const [meta, setMeta] = useState(() => loadMetaArchive());
 
   const toggleOmen = (id: OmenId) => {
     setOmens((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
@@ -101,6 +103,17 @@ export function TitleScreen() {
           >
             Begin Reign as {KINGDOMS[kingdomId].name} →
           </button>
+          {meta.dynasties.length > 0 && (
+            <label className="ghost-echo-toggle">
+              <input
+                type="checkbox"
+                id="chk-ghost-echoes"
+                checked={meta.ghostEchoesEnabled}
+                onChange={(e) => setMeta(setGhostEchoesEnabled(e.target.checked))}
+              />
+              <span>Carry Past Dynasty Echoes ({meta.dynasties.length})</span>
+            </label>
+          )}
         </div>
       </header>
 

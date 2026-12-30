@@ -16,6 +16,7 @@ import {
   type TradeRouteId,
 } from '@last-kiln/sim';
 import { soundEngine } from '../audio/soundscape';
+import { getSavedGhostEchoes, recordCompletedDynasty } from './metaArchive';
 
 const SAVE_KEY = 'the-last-kiln-save-v1';
 
@@ -175,7 +176,8 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   liveAnnouncement: '',
 
   startNewCampaign: ({ kingdomId, mode, seed, omens, customSeal }) => {
-    const next = createInitialState({ kingdomId, mode, seed, omens, customSeal });
+    const ghostEchoes = getSavedGhostEchoes();
+    const next = createInitialState({ kingdomId, mode, seed, omens, customSeal, ghostEchoes });
     persistState(next);
     soundEngine.playKilnFire();
     soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);
@@ -215,6 +217,9 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     if (next === prev) return;
 
     persistState(next);
+    if (next.phase === 'epilogue' && next.epilogue) {
+      recordCompletedDynasty(next);
+    }
     soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);
 
     // Sound effects & visceral kiln flash tied to interaction semantics
@@ -291,6 +296,9 @@ export const useGameStore = create<ClientStore>((set, get) => ({
         break;
       case 'FIRE_KILN':
         soundEngine.playKilnFire();
+        if (next.phase === 'epilogue' && next.epilogue) {
+          recordCompletedDynasty(next);
+        }
         announcement =
           next.phase === 'epilogue'
             ? `Campaign concluded: ${next.epilogue?.title ?? 'Epilogue'}.`

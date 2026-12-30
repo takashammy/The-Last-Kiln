@@ -416,6 +416,17 @@ export interface RitualsAndSealState {
   eclipseOccurred: boolean;
 }
 
+export interface GhostDynastyEcho {
+  id: string;
+  kingdomId: KingdomId;
+  ruler: string;
+  endingId: LegacyEndingId;
+  endingTitle: string;
+  customSeal: CustomSealConfig;
+  verdictId: MuseumVerdictId;
+  turnsSurvived: number;
+}
+
 export interface CollapseSeedProfile {
   seed: string;
   droughtPeakTurn: number;
@@ -606,6 +617,7 @@ export interface GameState {
   courtIntrigue: CourtIntrigueState;
   customSeal: CustomSealConfig;
   rituals: RitualsAndSealState;
+  ghostEchoes?: GhostDynastyEcho[];
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
