@@ -3,11 +3,14 @@ import {
   applyAction,
   computeTurnForecast,
   createInitialState,
+  CRISIS_VARIANTS,
   DISPATCH_TEMPLATES,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
+  NEIGHBOR_STATUS_CHRONICLES,
   SCENARIO_REGISTRY,
+  SEASONAL_WEATHER_CHRONICLES,
   type GameAction,
   type GameState,
 } from '../src/index.js';
@@ -490,5 +493,100 @@ describe('@last-kiln/sim deterministic headless engine', () => {
         expect(tpl?.choices.length).toBeGreaterThanOrEqual(2);
       }
     }
+  });
+
+  it('provides 25 distinct crisis variants, 32 weather chronicles, and 7 neighbor transition chronicles', () => {
+    const kinds = ['sea_peoples_raid', 'earthquake', 'drought_spike', 'labor_strike', 'palace_conspiracy'] as const;
+    let totalVariants = 0;
+    for (const k of kinds) {
+      const pool = CRISIS_VARIANTS[k];
+      expect(pool.length).toBeGreaterThanOrEqual(5);
+      const ids = new Set(pool.map((v) => v.id));
+      expect(ids.size).toBe(pool.length);
+      totalVariants += pool.length;
+    }
+    expect(totalVariants).toBeGreaterThanOrEqual(25);
+
+    const seasons = ['spring', 'summer', 'harvest', 'winter'] as const;
+    const allLines = new Set<string>();
+    for (const sea of seasons) {
+      expect(SEASONAL_WEATHER_CHRONICLES[sea].early.length).toBe(4);
+      expect(SEASONAL_WEATHER_CHRONICLES[sea].deep.length).toBe(4);
+      for (const line of [...SEASONAL_WEATHER_CHRONICLES[sea].early, ...SEASONAL_WEATHER_CHRONICLES[sea].deep]) {
+        allLines.add(line);
+      }
+    }
+    expect(allLines.size).toBe(32);
+
+    const nodes = ['ugarit', 'hattusa', 'carchemish', 'alashiya', 'pi_ramesses', 'mycenae', 'assyria'] as const;
+    for (const nid of nodes) {
+      const c = NEIGHBOR_STATUS_CHRONICLES[nid];
+      expect(c.strained.length).toBeGreaterThan(10);
+      expect(c.besieged.length).toBeGreaterThan(10);
+      expect(c.fallen.length).toBeGreaterThan(10);
+      expect(c.fallenTabletQuote.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('resolves drought_spike stances cleanly and records a fired crisis tablet', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-DROUGHT-1' });
+    s.phase = 'seasons_reckoning';
+    s.stockpile.silver = 100;
+    s.stockpile.grain = 120;
+    s.legitimacy = 55;
+    s.activeCrisis = {
+      id: 'crisis-drought-test',
+      kind: 'drought_spike',
+      title: 'Locust Cloud From the Steppe',
+      description: 'Test locust swarm.',
+      targetNode: 'ugarit',
+      severity: 44,
+      stances: [
+        {
+          id: 'open_royal_cisterns',
+          label: 'Buy Water Carts & Emergency Barley',
+          available: true,
+          riskLabel: 'Low Risk',
+          summary: 'Spend 45 Silver for +35 Grain.',
+        },
+        {
+          id: 'ration_the_granaries',
+          label: 'Ration the Royal Granaries',
+          available: true,
+          riskLabel: 'Moderate Risk',
+          summary: '-30 Grain, -8 Legitimacy.',
+        },
+        {
+          id: 'abandon_dry_fields',
+          label: 'Hold Inner Vaults & Abandon Dry Fields',
+          available: true,
+          riskLabel: 'High Risk',
+          summary: '+20 Silver, -14 Agriculture.',
+        },
+      ],
+    };
+
+    const resolvedCisterns = applyAction(s, {
+      type: 'RESOLVE_CRISIS_STANCE',
+      stanceId: 'open_royal_cisterns',
+    });
+    expect(resolvedCisterns.stockpile.silver).toBe(55);
+    expect(resolvedCisterns.stockpile.grain).toBe(155);
+    expect(resolvedCisterns.legitimacy).toBe(61);
+    expect(resolvedCisterns.firedTablets.some((t) => t.headline === 'Locust Cloud From the Steppe')).toBe(true);
+
+    const resolvedRation = applyAction(s, {
+      type: 'RESOLVE_CRISIS_STANCE',
+      stanceId: 'ration_the_granaries',
+    });
+    expect(resolvedRation.stockpile.grain).toBe(90);
+    expect(resolvedRation.legitimacy).toBe(47);
+
+    const resolvedAbandon = applyAction(s, {
+      type: 'RESOLVE_CRISIS_STANCE',
+      stanceId: 'abandon_dry_fields',
+    });
+    expect(resolvedAbandon.stockpile.silver).toBe(120);
+    expect(resolvedAbandon.legitimacy).toBe(45);
   });
 });

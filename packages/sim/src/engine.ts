@@ -1,3 +1,8 @@
+import {
+  getNeighborTransitionChronicle,
+  pickCrisisVariant,
+  pickSeasonalWeatherLine,
+} from './data/crisesAndChronicles.js';
 import { PALACE_DECREES } from './data/decrees.js';
 import { DISPATCH_TEMPLATES, type DispatchTemplate } from './data/dispatches.js';
 import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
@@ -488,11 +493,23 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
         ? ` Nile Mouth Ambush armed (${state.kingdomState.nileAmbushCharges} charge${state.kingdomState.nileAmbushCharges > 1 ? 's' : ''}, +22 defense included).`
         : '';
 
+    const raidVariant = pickCrisisVariant(state.prng, 'sea_peoples_raid', {
+      groupName,
+      waveKind: wave.kind,
+      origin: wave.origin,
+      homeNodeName: state.nodes[state.homeNode].name,
+      severity: effectiveStrength,
+      forecastDefense,
+      kingdomId: state.kingdomId,
+      ambushNote,
+    });
+    state.prng = raidVariant.prng;
+
     return {
       id: `crisis-raid-${state.turn}`,
       kind: 'sea_peoples_raid',
-      title: `${groupName} ${wave.kind === 'fleet' ? 'Armada' : 'Migrant Column'} at the Gate`,
-      description: `Displaced ${groupName} warriors (${effectiveStrength} strength${state.kingdomId === 'egypt' ? ', incl. Libyan two-front pressure' : ''}) from ${wave.origin} strike ${state.nodes[state.homeNode].name}. Your Home Defense stands at ${forecastDefense}.${ambushNote} Choose your tactical stance.`,
+      title: raidVariant.title,
+      description: raidVariant.description,
       targetNode: state.homeNode,
       severity: effectiveStrength,
       group: wave.group,
@@ -555,12 +572,19 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
   state.prng = nextP;
 
   if (state.turn >= 3 && quakeHit) {
+    const quakeVariant = pickCrisisVariant(state.prng, 'earthquake', {
+      homeNodeName: state.nodes[state.homeNode].name,
+      severity: 45,
+      forecastDefense,
+      kingdomId: state.kingdomId,
+    });
+    state.prng = quakeVariant.prng;
+
     return {
       id: `crisis-quake-${state.turn}`,
       kind: 'earthquake',
-      title: 'The Aegean Earthquake Storm',
-      description:
-        'A violent tectonic tremor rolls beneath the citadel foundations, cracking limestone bastions, toppling grain amphorae, and threatening the Palace Archive ovens.',
+      title: quakeVariant.title,
+      description: quakeVariant.description,
       targetNode: state.homeNode,
       severity: 45,
       stances: [
@@ -597,17 +621,21 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
     const [plotHit, nextPlotPrng] = chance(state.prng, plottingMinister ? 0.32 : 0.22);
     state.prng = nextPlotPrng;
     if (plotHit) {
-      const title = plottingMinister
-        ? `Conspiracy of ${plottingMinister.name}`
-        : 'Whispers in the Courtyard';
-      const description = plottingMinister
-        ? `${plottingMinister.name}, your disaffected ${plottingMinister.title}, has been caught meeting armed factions and foreign envoys outside the throne room. Act before the court splits in two.`
-        : 'Starving dockworkers and disillusioned nobles question your mandate as trade falters. Armed factions gather outside the throne room.';
+      const plotVariant = pickCrisisVariant(state.prng, 'palace_conspiracy', {
+        homeNodeName: state.nodes[state.homeNode].name,
+        severity: 50,
+        forecastDefense,
+        kingdomId: state.kingdomId,
+        ministerName: plottingMinister?.name,
+        ministerTitle: plottingMinister?.title,
+      });
+      state.prng = plotVariant.prng;
+
       return {
         id: `crisis-unrest-${state.turn}`,
         kind: 'palace_conspiracy',
-        title,
-        description,
+        title: plotVariant.title,
+        description: plotVariant.description,
         targetNode: state.homeNode,
         severity: 50,
         stances: [
@@ -632,21 +660,32 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
     }
   }
 
-  // 4. Egypt-exclusive Deir el-Medina Tomb-Builders' Strike
-  if (
+  // 4. Labor Strike (Egypt tomb-builders from T8, or any kingdom at low legitimacy from T6)
+  const egyptStrikeEligible =
     state.kingdomId === 'egypt' &&
     state.turn >= 8 &&
-    (state.legitimacy <= 68 || state.globalCollapseIndex >= 32)
-  ) {
-    const [strikeHit, nextStrikePrng] = chance(state.prng, 0.24);
+    (state.legitimacy <= 68 || state.globalCollapseIndex >= 32);
+  const universalStrikeEligible = state.turn >= 6 && state.legitimacy <= 52;
+  if (egyptStrikeEligible || universalStrikeEligible) {
+    const [strikeHit, nextStrikePrng] = chance(
+      state.prng,
+      egyptStrikeEligible ? 0.24 : 0.16,
+    );
     state.prng = nextStrikePrng;
     if (strikeHit) {
+      const strikeVariant = pickCrisisVariant(state.prng, 'labor_strike', {
+        homeNodeName: state.nodes[state.homeNode].name,
+        severity: 42,
+        forecastDefense,
+        kingdomId: state.kingdomId,
+      });
+      state.prng = strikeVariant.prng;
+
       return {
         id: `crisis-strike-${state.turn}`,
         kind: 'labor_strike',
-        title: 'Deir el-Medina Tomb-Builders’ Strike',
-        description:
-          '“We are hungry!” cry the royal necropolis artisans at the village gates. Months of late grain and silver rations have halted royal works and emboldened temple scribes to protest.',
+        title: strikeVariant.title,
+        description: strikeVariant.description,
         targetNode: state.homeNode,
         severity: 42,
         stances: [
@@ -661,10 +700,63 @@ function generateCrisisForTurn(state: GameState, forecastDefense: number): Crisi
           },
           {
             id: 'marshal_medjay_guards',
-            label: 'Send Medjay Guards & Confiscate Tools',
+            label: 'Send Royal Guards & Confiscate Tools',
             available: true,
             riskLabel: 'High Risk',
             summary: 'Force them back to work (+12 Bronze salvaged, -16 Legitimacy, -10 Walls, -12 Agriculture Stability).',
+          },
+        ],
+      };
+    }
+  }
+
+  // 5. Seasonal Drought & Famine Spike (Summer or Harvest, T5+)
+  if (
+    (state.season === 'summer' || state.season === 'harvest') &&
+    state.turn >= 5 &&
+    (state.globalCollapseIndex >= 22 || state.stockpile.grain < 200)
+  ) {
+    const [droughtHit, nextDroughtPrng] = chance(state.prng, 0.16);
+    state.prng = nextDroughtPrng;
+    if (droughtHit) {
+      const droughtVariant = pickCrisisVariant(state.prng, 'drought_spike', {
+        homeNodeName: state.nodes[state.homeNode].name,
+        severity: 44,
+        forecastDefense,
+        kingdomId: state.kingdomId,
+      });
+      state.prng = droughtVariant.prng;
+
+      return {
+        id: `crisis-drought-${state.turn}`,
+        kind: 'drought_spike',
+        title: droughtVariant.title,
+        description: droughtVariant.description,
+        targetNode: state.homeNode,
+        severity: 44,
+        stances: [
+          {
+            id: 'open_royal_cisterns',
+            label: 'Buy Water Carts & Emergency Barley',
+            requirementText: '45 Silver',
+            available: state.stockpile.silver >= 45,
+            lockedReason: state.stockpile.silver < 45 ? 'Requires 45 Silver' : undefined,
+            riskLabel: 'Low Risk',
+            summary: 'Spend 45 Silver to bring emergency water & barley relief (+35 Grain, +6 Legitimacy, -4 Agriculture Stability).',
+          },
+          {
+            id: 'ration_the_granaries',
+            label: 'Ration the Royal Granaries',
+            available: true,
+            riskLabel: 'Moderate Risk',
+            summary: 'Stretch existing grain stores (-30 Grain, -8 Legitimacy) to protect the Agriculture Pillar.',
+          },
+          {
+            id: 'abandon_dry_fields',
+            label: 'Hold Inner Vaults & Abandon Dry Fields',
+            available: true,
+            riskLabel: 'High Risk',
+            summary: 'Focus only on inner citadel vaults (+20 Silver saved, -14 Agriculture Stability, -10 Legitimacy).',
           },
         ],
       };
@@ -997,19 +1089,19 @@ function advanceSeasonAndDominoes(state: GameState): void {
 
     const [variance, nextP] = nextInt(state.prng, -2, 3);
     state.prng = nextP;
+    const prevStatus = node.status;
     node.stability = clamp(Math.round(node.stability - drain + variance), 0, 100);
 
     if (node.stability <= 0) {
       node.status = 'fallen';
       node.fallenTurn = state.turn;
       state.globalCollapseIndex = clamp(state.globalCollapseIndex + 16, 0, 100);
-      state.turnEventsLog.push(
-        `KINGDOM FALLEN: ${node.name} has burned! Its inlaid trade threads snap into oxidized verdigris.`,
-      );
+      const chron = getNeighborTransitionChronicle(node.id, 'fallen');
+      state.turnEventsLog.push(chron.log);
       recordTablet(
         state,
         `${node.name} Turned to Ash`,
-        `Beacon fires along the coast confirm ${node.name} has fallen; displaced fleets darken the horizon.`,
+        chron.fallenTabletQuote,
         'collapse',
       );
 
@@ -1043,8 +1135,14 @@ function advanceSeasonAndDominoes(state: GameState): void {
       });
     } else if (node.stability < 35) {
       node.status = 'besieged';
+      if (prevStatus !== 'besieged') {
+        state.turnEventsLog.push(getNeighborTransitionChronicle(node.id, 'besieged').log);
+      }
     } else if (node.stability < 62) {
       node.status = 'strained';
+      if (prevStatus === 'thriving') {
+        state.turnEventsLog.push(getNeighborTransitionChronicle(node.id, 'strained').log);
+      }
     } else {
       node.status = 'thriving';
     }
@@ -1137,6 +1235,17 @@ function advanceSeasonAndDominoes(state: GameState): void {
   state.phase = 'kiln_desk';
   state.activeCrisis = null;
   state.signedDecreesThisTurn = [];
+
+  const [weatherLine, nextWeatherPrng] = pickSeasonalWeatherLine(
+    state.prng,
+    state.season,
+    state.globalCollapseIndex,
+  );
+  state.prng = nextWeatherPrng;
+  const seasonTitle = state.season.charAt(0).toUpperCase() + state.season.slice(1);
+  state.turnEventsLog.push(
+    `Year ${state.yearIndex} (${state.yearBce} BCE), ${seasonTitle} — ${weatherLine}`,
+  );
 
   // Act IV Iron Rebirth transition in 24-Year Grand Collapse mode!
   if (state.mode === 'grand_24y' && state.turn === 49 && state.era === 'bronze_collapse') {
@@ -1727,14 +1836,35 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           state.legitimacy = clamp(state.legitimacy + 16, 0, 100);
           applyPillarStabilityDelta(state, 'literacy', 10);
           crisis.outcomeText =
-            'Grain and silver arrears reopened the royal necropolis (-90 Grain, -60 Silver, +16 Legitimacy, +10 Literacy).';
+            'Grain and silver arrears brought the guilds back to work (-90 Grain, -60 Silver, +16 Legitimacy, +10 Literacy).';
         } else {
           state.stockpile.bronze += 12;
           state.legitimacy = clamp(state.legitimacy - 16, 0, 100);
           state.citadelIntegrity = clamp(state.citadelIntegrity - 10, 0, 100);
           applyPillarStabilityDelta(state, 'agriculture', -12);
+          const guardName = state.kingdomId === 'egypt' ? 'Medjay guards' : 'Royal guards';
           crisis.outcomeText =
-            'Medjay guards broke the picket line and seized bronze chisels (+12 Bronze, -16 Legitimacy, -10 Walls, -12 Agriculture).';
+            `${guardName} broke the picket line and seized bronze tools (+12 Bronze, -16 Legitimacy, -10 Walls, -12 Agriculture).`;
+        }
+      } else if (crisis.kind === 'drought_spike') {
+        if (stance.id === 'open_royal_cisterns') {
+          state.stockpile.silver = Math.max(0, state.stockpile.silver - 45);
+          state.stockpile.grain += 35;
+          state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+          applyPillarStabilityDelta(state, 'agriculture', -4);
+          crisis.outcomeText =
+            'Water carts and emergency barley steadied the lower town (-45 Silver, +35 Grain, +6 Legitimacy, -4 Agriculture).';
+        } else if (stance.id === 'ration_the_granaries') {
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 30);
+          state.legitimacy = clamp(state.legitimacy - 8, 0, 100);
+          crisis.outcomeText =
+            'Measured rationing stretched the royal vaults through the dry spell (-30 Grain, -8 Legitimacy; Agriculture preserved).';
+        } else {
+          state.stockpile.silver += 20;
+          state.legitimacy = clamp(state.legitimacy - 10, 0, 100);
+          applyPillarStabilityDelta(state, 'agriculture', -14);
+          crisis.outcomeText =
+            'Outer fields were abandoned to hold inner vaults (+20 Silver saved, -14 Agriculture, -10 Legitimacy).';
         }
       }
 

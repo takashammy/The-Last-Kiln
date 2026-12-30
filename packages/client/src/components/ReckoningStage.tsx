@@ -81,7 +81,9 @@ export function ReckoningStage() {
         ? 'Carved limestone colonnade fracturing and amphorae shattering during an Aegean earthquake storm'
         : crisis.kind === 'labor_strike'
           ? 'Royal archive chamber dimly lit as necropolis artisans strike for unpaid grain rations'
-          : 'Royal archive chamber dimly lit by embers during a palace conspiracy';
+          : crisis.kind === 'drought_spike'
+            ? 'Cracked dry fields and empty clay grain amphorae beneath a scorching Bronze Age sun'
+            : 'Royal archive chamber dimly lit by embers during a palace conspiracy';
 
   return (
     <section
