@@ -59,6 +59,7 @@ import type {
   CustomSealConfig,
   DistrictId,
   FiredTabletRecord,
+  FlashpointId,
   GameAction,
   GameState,
   GhostDynastyEcho,
@@ -87,6 +88,7 @@ export interface NewGameConfig {
   omens?: OmenId[];
   customSeal?: CustomSealConfig;
   ghostEchoes?: GhostDynastyEcho[];
+  flashpointId?: FlashpointId;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -408,6 +410,55 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
   };
 
   state.activeDispatches = generateDispatchesForTurn(state);
+  if (config.flashpointId) {
+    state.flashpointId = config.flashpointId;
+    if (config.flashpointId === 'final_week_ugarit') {
+      state.maxTurns = 8;
+      state.citadelIntegrity = 54;
+      state.galleysTotal = 1;
+      state.globalCollapseIndex = 58;
+      state.seaPeoplesWaves = [
+        {
+          id: 'fp-ug-armada',
+          group: 'sherden',
+          strength: 46,
+          targetNode: 'ugarit',
+          arrivesOnTurn: 2,
+          origin: 'Western Quay',
+          kind: 'fleet',
+        },
+      ];
+      state.turnEventsLog.push('FLASHPOINT: The Final Week of Ugarit — seven enemy ships sight the quay!');
+    } else if (config.flashpointId === 'battle_nile_delta') {
+      state.maxTurns = 10;
+      state.kingdomState.nileAmbushCharges = 2;
+      state.globalCollapseIndex = 52;
+      state.seaPeoplesWaves = [
+        { id: 'fp-eg-1', group: 'peleset', strength: 42, targetNode: 'pi_ramesses', arrivesOnTurn: 2, origin: 'Pelusiac Mouth', kind: 'fleet' },
+        { id: 'fp-eg-2', group: 'sherden', strength: 52, targetNode: 'pi_ramesses', arrivesOnTurn: 4, origin: 'Canopic Mouth', kind: 'fleet' },
+        { id: 'fp-eg-3', group: 'denyen', strength: 58, targetNode: 'pi_ramesses', arrivesOnTurn: 7, origin: 'Delta Bar', kind: 'fleet' },
+      ];
+      state.turnEventsLog.push('FLASHPOINT: Battle of the Nile Delta — hold the river mouths against three armadas!');
+    } else if (config.flashpointId === 'starving_lion_gate') {
+      state.maxTurns = 10;
+      state.stockpile.grain = 110;
+      state.globalCollapseIndex = 60;
+      state.kingdomState.vassalsPruned = false;
+      state.ministers.marshal.loyalty = 38;
+      state.ministers.steward.loyalty = 35;
+      state.seedProfile.droughtPeakTurn = 3;
+      state.turnEventsLog.push('FLASHPOINT: The Starving Lion Gate — survive peak drought with restless vassals!');
+    } else if (config.flashpointId === 'last_copper_island') {
+      state.maxTurns = 12;
+      state.stockpile.tin = 0;
+      state.globalCollapseIndex = 48;
+      state.smugglersCove.unlocked = true;
+      for (const r of Object.values(state.routes)) {
+        if (r.kind === 'sea' && r.to === 'ugarit') r.status = 'snapped';
+      }
+      state.turnEventsLog.push('FLASHPOINT: The Last Copper Island — tin severed! Race through Smuggler’s Cove and Iron.');
+    }
+  }
   if (state.ghostEchoes && state.ghostEchoes.length > 0) {
     const echo = state.ghostEchoes[0]!;
     if (echo.endingId === 'iron_dawn') {

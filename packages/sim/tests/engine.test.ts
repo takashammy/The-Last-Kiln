@@ -14,10 +14,12 @@ import {
   DROP5_REBIRTH_DISPATCHES,
   EPILOGUE_STRATUM_CATALOG,
   evaluateCounterOfferReception,
+  evaluateUnlockedCuriosities,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
   MINISTER_REACTIVE_BARKS,
+  MUSEUM_CURIOSITIES,
   NEIGHBOR_STATUS_CHRONICLES,
   PALACE_DECREES,
   SCENARIO_REGISTRY,
@@ -1160,5 +1162,72 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     s.activeCrisis = null;
     s = applyAction(s, { type: 'FIRE_KILN' });
     expect(s.stockpile.silver).toBe(preFireSilver + fc.resourceDelta.silver);
+  });
+
+  it('supports Wave H: all 4 short Flashpoint Scenarios run cleanly to epilogue and evaluate 12 museum curiosities', () => {
+    const fps = [
+      { id: 'final_week_ugarit' as const, k: 'ugarit' as const, turns: 8 },
+      { id: 'battle_nile_delta' as const, k: 'egypt' as const, turns: 10 },
+      { id: 'starving_lion_gate' as const, k: 'hattusa' as const, turns: 10 },
+      { id: 'last_copper_island' as const, k: 'alashiya' as const, turns: 12 },
+    ];
+    for (const fp of fps) {
+      let s = createInitialState({
+        kingdomId: fp.k,
+        mode: 'slice_6y',
+        seed: `KILN-FP-${fp.id}`,
+        flashpointId: fp.id,
+      });
+      expect(s.maxTurns).toBe(fp.turns);
+      expect(s.flashpointId).toBe(fp.id);
+
+      let guard = 0;
+      while (s.phase !== 'epilogue' && guard < 20) {
+        guard += 1;
+        if (s.courtIntrigue?.activeClash) {
+          s = applyAction(s, { type: 'RESOLVE_COURT_CLASH', choice: 'back_a' });
+        }
+        if (s.rituals?.activeOracle) {
+          s = applyAction(s, { type: 'RESOLVE_LIVER_ORACLE', choice: 'dismiss_priests' });
+        }
+        if (s.rituals?.activeEclipse) {
+          s = applyAction(s, { type: 'RESOLVE_SOLAR_ECLIPSE', choice: 'scholar_calm' });
+        }
+        if (s.phase === 'kiln_desk') {
+          for (const d of s.activeDispatches) {
+            if (!d.answeredChoiceId) {
+              s = applyAction(s, { type: 'ANSWER_DISPATCH', dispatchId: d.id, choiceId: d.choices[0]!.id });
+            }
+          }
+          s = applyAction(s, { type: 'ADVANCE_TO_RELIEF_MAP' });
+        }
+        if (s.phase === 'relief_map') s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+        if (s.phase === 'palace_decrees') {
+          for (const pid of [...s.pendingPillarDowngrades]) {
+            s = applyAction(s, { type: 'DISMANTLE_PILLAR', pillarId: pid, voluntary: false });
+          }
+          s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+        }
+        if (s.phase === 'seasons_reckoning') {
+          let cGuard = 0;
+          while (s.activeCrisis && !s.activeCrisis.resolvedStanceId && cGuard < 3) {
+            cGuard += 1;
+            const st = s.activeCrisis.stances.find((x) => x.available)!;
+            s = applyAction(s, { type: 'RESOLVE_CRISIS_STANCE', stanceId: st.id });
+          }
+          s = applyAction(s, { type: 'FIRE_KILN' });
+        }
+      }
+      expect(s.phase).toBe('epilogue');
+      expect(s.epilogue).not.toBeNull();
+    }
+
+    expect(MUSEUM_CURIOSITIES.length).toBe(12);
+    const sample = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-CUR-1' });
+    sample.narrativeFlags.push('alphabet_reformed', 'exiled_king_sanctuary', 'smuggler_cove_ledgers');
+    const unlocked = evaluateUnlockedCuriosities(sample);
+    expect(unlocked).toContain('cur_first_alphabet');
+    expect(unlocked).toContain('cur_sanctuary_two_kings');
+    expect(unlocked).toContain('cur_smuggler_cipher');
   });
 });

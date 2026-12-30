@@ -6,8 +6,10 @@ import {
   createInitialState,
   createSeasonalSmugglerDeals,
   DEFAULT_CUSTOM_SEAL,
+  evaluateUnlockedCuriosities,
   type CampaignMode,
   type CustomSealConfig,
+  type FlashpointId,
   type GameAction,
   type GameState,
   type KingdomId,
@@ -118,7 +120,7 @@ function persistState(state: GameState): void {
 }
 
 export interface ClientStore {
-  screen: 'title' | 'playing';
+  screen: 'title' | 'playing' | 'museum';
   game: GameState;
   hasSavedGame: boolean;
 
@@ -145,9 +147,11 @@ export interface ClientStore {
     seed: string;
     omens: OmenId[];
     customSeal?: CustomSealConfig;
+    flashpointId?: FlashpointId;
   }) => void;
   resumeSavedCampaign: () => void;
   returnToTitle: () => void;
+  openMuseumWing: () => void;
   dispatch: (action: GameAction) => void;
 
   setSelectedDispatch: (id: string | null) => void;
@@ -191,9 +195,17 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   kilnFlashing: false,
   liveAnnouncement: '',
 
-  startNewCampaign: ({ kingdomId, mode, seed, omens, customSeal }) => {
+  startNewCampaign: ({ kingdomId, mode, seed, omens, customSeal, flashpointId }) => {
     const ghostEchoes = getSavedGhostEchoes();
-    const next = createInitialState({ kingdomId, mode, seed, omens, customSeal, ghostEchoes });
+    const next = createInitialState({
+      kingdomId,
+      mode,
+      seed,
+      omens,
+      customSeal,
+      ghostEchoes,
+      flashpointId,
+    });
     persistState(next);
     soundEngine.playKilnFire();
     soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);
@@ -227,6 +239,11 @@ export const useGameStore = create<ClientStore>((set, get) => ({
     set({ screen: 'title', dismantleModalPillar: null, archiveDrawerOpen: false });
   },
 
+  openMuseumWing: () => {
+    soundEngine.playPapyrusRustle();
+    set({ screen: 'museum', dismantleModalPillar: null, archiveDrawerOpen: false });
+  },
+
   dispatch: (action) => {
     const prev = get().game;
     const next = applyAction(prev, action);
@@ -234,7 +251,7 @@ export const useGameStore = create<ClientStore>((set, get) => ({
 
     persistState(next);
     if (next.phase === 'epilogue' && next.epilogue) {
-      recordCompletedDynasty(next);
+      recordCompletedDynasty(next, evaluateUnlockedCuriosities(next));
     }
     soundEngine.updateAmbienceMood(next.globalCollapseIndex, next.pillars.literacy.tier);
 

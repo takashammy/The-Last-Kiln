@@ -2,6 +2,11 @@ import type { PrngState } from './prng.js';
 
 export type KingdomId = 'ugarit' | 'hattusa' | 'egypt' | 'alashiya';
 export type CampaignMode = 'slice_6y' | 'full_12y' | 'grand_24y';
+export type FlashpointId =
+  | 'final_week_ugarit'
+  | 'battle_nile_delta'
+  | 'starving_lion_gate'
+  | 'last_copper_island';
 export type WritingScript =
   | 'cuneiform'
   | 'linear_b'
@@ -659,6 +664,7 @@ export interface GameState {
   rituals: RitualsAndSealState;
   ghostEchoes?: GhostDynastyEcho[];
   rivalKings: Record<NodeId, RivalMonarchState>;
+  flashpointId?: FlashpointId;
   exiledMonarch: ExiledMonarchEvent | null;
   smugglersCove: SmugglersCoveState;
 

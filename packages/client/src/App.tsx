@@ -8,6 +8,7 @@ import { EpilogueView } from './components/EpilogueView';
 import { ExcavationTrenchView } from './components/ExcavationTrenchView';
 import { FirstTurnGuide } from './components/FirstTurnGuide';
 import { KilnDeskStage } from './components/KilnDeskStage';
+import { MuseumWingView } from './components/MuseumWingView';
 import { OracleModal } from './components/OracleModal';
 import { PalaceDecreesStage } from './components/PalaceDecreesStage';
 import { PhaseFooter } from './components/PhaseFooter';
@@ -90,6 +91,18 @@ export function App() {
       <>
         {backdrop}
         <TitleScreen />
+        <div className="visually-hidden" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </div>
+      </>
+    );
+  }
+
+  if (screen === 'museum') {
+    return (
+      <>
+        {backdrop}
+        <MuseumWingView onClose={() => useGameStore.getState().returnToTitle()} />
         <div className="visually-hidden" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
         </div>

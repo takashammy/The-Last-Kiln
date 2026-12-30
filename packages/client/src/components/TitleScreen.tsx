@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   DEFAULT_CUSTOM_SEAL,
+  FLASHPOINT_SCENARIOS,
   generateSeedCode,
   KINGDOMS,
   SCENARIO_REGISTRY,
@@ -58,6 +59,7 @@ export function TitleScreen() {
   const savedGame = useGameStore((s) => s.game);
   const startNewCampaign = useGameStore((s) => s.startNewCampaign);
   const resumeSavedCampaign = useGameStore((s) => s.resumeSavedCampaign);
+  const openMuseumWing = useGameStore((s) => s.openMuseumWing);
 
   const [kingdomId, setKingdomId] = useState<KingdomId>('ugarit');
   const [mode, setMode] = useState<CampaignMode>('slice_6y');
@@ -102,6 +104,14 @@ export function TitleScreen() {
             onClick={() => startNewCampaign({ kingdomId, mode, seed, omens, customSeal })}
           >
             Begin Reign as {KINGDOMS[kingdomId].name} →
+          </button>
+          <button
+            type="button"
+            id="btn-open-museum"
+            className="btn-subtle"
+            onClick={openMuseumWing}
+          >
+            Enter Royal Museum Wing
           </button>
           {meta.dynasties.length > 0 && (
             <label className="ghost-echo-toggle">
@@ -262,6 +272,46 @@ export function TitleScreen() {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      <section className="flashpoint-strip-section" aria-label="Short Flashpoint Scenarios">
+        <div className="stepper-row">
+          <strong className="display-font" style={{ fontSize: '0.88rem', color: '#f3e4c4' }}>
+            Flashpoint Scenarios (Quick 8–12 Turn Challenges)
+          </strong>
+          <span className="disclosure-hint">Instant high-tension historical crises</span>
+        </div>
+        <div className="flashpoint-grid">
+          {FLASHPOINT_SCENARIOS.map((fp) => (
+            <button
+              key={fp.id}
+              type="button"
+              id={`btn-fp-${fp.id}`}
+              className="flashpoint-card-btn"
+              onClick={() =>
+                startNewCampaign({
+                  kingdomId: fp.kingdomId,
+                  mode: 'slice_6y',
+                  seed: `FP-${fp.id.toUpperCase()}`,
+                  omens: [],
+                  customSeal,
+                  flashpointId: fp.id,
+                })
+              }
+            >
+              <div className="flashpoint-card-head">
+                {getVerdictStampSprite(fp.sprite) && (
+                  <img src={getVerdictStampSprite(fp.sprite)!} alt="" />
+                )}
+                <div>
+                  <div style={{ fontSize: '0.62rem', color: '#e2a45a', fontWeight: 700 }}>{fp.subtitle}</div>
+                  <strong className="display-font" style={{ fontSize: '0.8rem' }}>{fp.title}</strong>
+                </div>
+              </div>
+              <span style={{ fontSize: '0.68rem', color: '#dfd0b4', lineHeight: 1.28 }}>{fp.description}</span>
+            </button>
+          ))}
         </div>
       </section>
 
