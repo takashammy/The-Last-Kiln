@@ -283,7 +283,10 @@ export function computeTurnForecast(state: GameState): TurnForecast {
       ? Math.max(1, BRONZE_BATCH_TIMBER - 1)
       : BRONZE_BATCH_TIMBER;
   if (batches > 0) {
-    if (state.allocations.useScrapSmelting && state.pillars.metallurgy.tier <= 2) {
+    if (
+      state.allocations.useScrapSmelting &&
+      (state.pillars.metallurgy.tier <= 3 || state.stockpile.tin < BRONZE_BATCH_TIN)
+    ) {
       delta.copper -= batches * SCRAP_BATCH_COPPER;
       delta.timber -= batches * Math.max(1, SCRAP_BATCH_TIMBER - (state.districts?.foundry_quarter?.status === 'fortified' ? 1 : 0));
       delta.bronze += batches * SCRAP_BATCH_OUTPUT + (foundrymanLoyal && batches >= 2 ? 1 : 0);

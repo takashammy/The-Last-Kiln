@@ -185,6 +185,10 @@ export function getStanceSprite(stanceId: string): string | null {
   return lookup(`./seals/stance_${stanceId}.webp`);
 }
 
+export function getVerdictStampSprite(verdictId: string): string | null {
+  return lookup(`./seals/${verdictId}.webp`);
+}
+
 export function getAssetCoverageStats(): { totalWebpLoaded: number; categories: Record<string, number> } {
   const categories: Record<string, number> = {};
   const keys = Object.keys(WEBP_ASSETS);

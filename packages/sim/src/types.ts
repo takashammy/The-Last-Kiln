@@ -299,6 +299,9 @@ export interface CrisisEvent {
   outcomeText?: string;
 }
 
+export type TabletRevisionMode = 'truth' | 'scraped' | 'propaganda';
+export type MuseumVerdictId = 'honest_archive' | 'gouged_archive' | 'imperial_myth';
+
 export interface FiredTabletRecord {
   turn: number;
   yearBce: number;
@@ -308,6 +311,14 @@ export interface FiredTabletRecord {
   literacyTierAtFiring: PillarTier;
   damaged: boolean;
   category: 'decree' | 'dispatch' | 'collapse' | 'crisis' | 'pivot';
+  revisionMode?: TabletRevisionMode;
+  originalQuote?: string;
+}
+
+export interface KilnFoundryState {
+  brittleBronzeStock: number;
+  cedarStokedThisTurn: boolean;
+  propagandaBackfireUntilTurn: number;
 }
 
 export interface CollapseSeedProfile {
@@ -357,6 +368,15 @@ export interface EpilogueReport {
   };
   tablets: FiredTabletRecord[];
   archaeologistNotes?: string[];
+  museumVerdict?: {
+    id: MuseumVerdictId;
+    title: string;
+    stampLabel: string;
+    summary: string;
+    truthRatio: number;
+    scrapedCount: number;
+    propagandaCount: number;
+  };
 }
 
 export interface KingdomDefinition {
@@ -486,6 +506,7 @@ export interface GameState {
   inTransit: InTransitShipment[];
   seaPeoplesWaves: SeaPeoplesWave[];
   warTable: WarTableState;
+  kilnState: KilnFoundryState;
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
@@ -510,6 +531,7 @@ export type GameAction =
   | { type: 'ADVANCE_TO_RELIEF_MAP' }
   | { type: 'SET_BRONZE_BATCHES'; batches: number; useScrap?: boolean }
   | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }
+  | { type: 'STOKE_BLOOMERY_CEDAR' }
   | { type: 'SET_ROUTE_ORDER'; routeId: TradeRouteId; order?: RouteOrder }
   | { type: 'SET_ROUTE_ESCORT'; routeId: TradeRouteId; count: number }
   | { type: 'SHADOW_RAIDER_WAVE'; waveId: string }
@@ -532,4 +554,5 @@ export type GameAction =
   | { type: 'LAUNCH_EXODUS_EVACUATION' }
   | { type: 'ADVANCE_TO_RECKONING' }
   | { type: 'RESOLVE_CRISIS_STANCE'; stanceId: string }
+  | { type: 'REVISE_WET_TABLET'; tabletIndex: number; mode: 'scraped' | 'propaganda' }
   | { type: 'FIRE_KILN' };

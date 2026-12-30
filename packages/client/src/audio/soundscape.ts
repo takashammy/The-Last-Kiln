@@ -400,6 +400,59 @@ class KilnSoundEngine {
       ping.stop(t + 0.13);
     });
   }
+
+  /** Gritty bronze-stylus scrape smoothing out wet clay */
+  public playClayScrape(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.22);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.sin((i / len) * Math.PI) * (0.75 + 0.25 * Math.sin(i * 0.04));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1150, now);
+    bp.frequency.exponentialRampToValueAtTime(620, now + 0.21);
+    bp.Q.setValueAtTime(2.6, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    src.connect(bp).connect(g).connect(ctx.destination);
+    src.start(now);
+  }
+
+  /** Deep cedar-charcoal flare and roaring draft when stoking the kiln or bloomery */
+  public playHearthStoke(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.42);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(Math.sin((i / len) * Math.PI), 0.7);
+      const pop = Math.random() > 0.992 ? (Math.random() * 1.1 - 0.55) : 0;
+      data[i] = (Math.random() * 2 - 1) * env * 0.7 + pop;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(260, now);
+    lp.frequency.linearRampToValueAtTime(780, now + 0.16);
+    lp.frequency.exponentialRampToValueAtTime(190, now + 0.42);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    src.connect(lp).connect(g).connect(ctx.destination);
+    src.start(now);
+  }
 }
 
 export const soundEngine = new KilnSoundEngine();

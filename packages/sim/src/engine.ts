@@ -7,7 +7,7 @@ import {
 import { PALACE_DECREES } from './data/decrees.js';
 import { DISPATCH_TEMPLATES, type DispatchTemplate } from './data/dispatches.js';
 import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
-import { buildEpilogueReport } from './epilogue.js';
+import { buildAlternateMythQuotes, buildEpilogueReport } from './epilogue.js';
 import {
   BRONZE_BATCH_COPPER,
   BRONZE_BATCH_OUTPUT,
@@ -330,6 +330,11 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       reroutedConvoysThisTurn: false,
       harborChainTrapArmed: false,
       refugeeCamp: null,
+    },
+    kilnState: {
+      brittleBronzeStock: 0,
+      cedarStokedThisTurn: false,
+      propagandaBackfireUntilTurn: 0,
     },
 
     activeDispatches: [],
@@ -808,7 +813,10 @@ function advanceSeasonAndDominoes(state: GameState): void {
   const foundryFortified = state.districts?.foundry_quarter?.status === 'fortified';
   const foundrymanLoyal = state.ministers?.foundryman?.status === 'loyal';
   if (batches > 0) {
-    if (state.allocations.useScrapSmelting && state.pillars.metallurgy.tier <= 2) {
+    if (
+      state.allocations.useScrapSmelting &&
+      (state.pillars.metallurgy.tier <= 3 || state.stockpile.tin < BRONZE_BATCH_TIN)
+    ) {
       const scrapTimberPerBatch = Math.max(1, SCRAP_BATCH_TIMBER - (foundryFortified ? 1 : 0));
       const affordable = Math.min(
         batches,
@@ -819,6 +827,9 @@ function advanceSeasonAndDominoes(state: GameState): void {
         state.stockpile.copper -= affordable * SCRAP_BATCH_COPPER;
         state.stockpile.timber -= affordable * scrapTimberPerBatch;
         state.stockpile.bronze += affordable * SCRAP_BATCH_OUTPUT + (foundrymanLoyal && affordable >= 2 ? 1 : 0);
+        if (state.kilnState) {
+          state.kilnState.brittleBronzeStock += affordable;
+        }
       }
     } else {
       const bronzeTimberPerBatch = Math.max(1, BRONZE_BATCH_TIMBER - (foundryFortified ? 1 : 0));
@@ -1239,6 +1250,9 @@ function advanceSeasonAndDominoes(state: GameState): void {
   state.phase = 'kiln_desk';
   state.activeCrisis = null;
   state.signedDecreesThisTurn = [];
+  if (state.kilnState) {
+    state.kilnState.cedarStokedThisTurn = false;
+  }
   if (state.warTable) {
     state.warTable.scoutSkiffsUsedThisTurn = 0;
     state.warTable.reroutedConvoysThisTurn = false;
@@ -1410,7 +1424,9 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
 
     case 'SET_BRONZE_BATCHES': {
       if (state.phase !== 'relief_map') return prevState;
-      const useScrap = Boolean(action.useScrap) && state.pillars.metallurgy.tier <= 2;
+      const useScrap =
+        Boolean(action.useScrap) &&
+        (state.pillars.metallurgy.tier <= 3 || state.stockpile.tin < BRONZE_BATCH_TIN);
       state.allocations.useScrapSmelting = useScrap;
       const maxCopper = Math.floor(
         state.stockpile.copper / (useScrap ? SCRAP_BATCH_COPPER : BRONZE_BATCH_COPPER),
@@ -1431,6 +1447,29 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         return state;
       }
       state.allocations.fundIronBloomery = action.enabled;
+      return state;
+    }
+
+    case 'STOKE_BLOOMERY_CEDAR': {
+      if (state.phase !== 'relief_map') return prevState;
+      if (!state.kilnState || state.kilnState.cedarStokedThisTurn) return prevState;
+      if (state.ironPips >= 12 || state.citadelIntegrity <= 12) return prevState;
+      state.kilnState.cedarStokedThisTurn = true;
+      state.ironPips = clamp(state.ironPips + 1, 0, 12);
+      if (state.ironPips >= 12 && state.ironStage === 'none') {
+        state.ironStage = 'early';
+      }
+      state.legitimacy = clamp(state.legitimacy - 8, 0, 100);
+      state.citadelIntegrity = clamp(state.citadelIntegrity - 6, 0, 100);
+      recordTablet(
+        state,
+        'Palace Cedars Fed to the Bloomery',
+        'We pried beams from the upper colonnade to drive the black-iron hearth hotter.',
+        'pivot',
+      );
+      state.turnEventsLog.push(
+        'Palace cedar beams stoked into the bloomery (+1 Iron Pip now, -8 Mandate, -6 Walls).',
+      );
       return state;
     }
 
@@ -1861,6 +1900,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       const forecast = computeTurnForecast(state);
 
       if (crisis.kind === 'sea_peoples_raid') {
+        const citadelBefore = state.citadelIntegrity;
         const group = crisis.group ?? 'sherden';
         if (stance.id === 'sally_force') {
           if (forecast.homeDefensePower >= crisis.severity) {
@@ -1926,6 +1966,28 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
             state.narrativeFlags.push('harbor_chain_trap_sprung');
           }
           crisis.outcomeText = `${crisis.outcomeText ?? ''} Harbor Chain Trap sprung across the bay!`;
+        }
+
+        if (
+          (state.kilnState?.brittleBronzeStock ?? 0) > 0 &&
+          (stance.id === 'sally_force' || stance.id === 'endure_assault')
+        ) {
+          const [snapped, nextSnapPrng] = chance(state.prng, 0.25);
+          state.prng = nextSnapPrng;
+          if (snapped) {
+            state.kilnState.brittleBronzeStock -= 1;
+            state.citadelIntegrity = clamp(state.citadelIntegrity - 6, 0, 100);
+            crisis.outcomeText = `${crisis.outcomeText ?? ''} Brittle tin-starved bronze snapped in combat (-6 Walls)!`;
+          }
+        }
+
+        if (
+          state.turn <= (state.kilnState?.propagandaBackfireUntilTurn ?? 0) &&
+          state.citadelIntegrity < citadelBefore
+        ) {
+          state.kilnState.propagandaBackfireUntilTurn = 0;
+          state.legitimacy = clamp(state.legitimacy - 14, 0, 100);
+          crisis.outcomeText = `${crisis.outcomeText ?? ''} Citizens jeer as your gilded propaganda clashes with burning walls (-14 Mandate)!`;
         }
       } else if (crisis.kind === 'earthquake') {
         if (stance.id === 'save_kiln_archive') {
@@ -2021,6 +2083,55 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         recordTablet(state, crisis.title, crisis.outcomeText, 'crisis');
       }
 
+      return state;
+    }
+
+    case 'REVISE_WET_TABLET': {
+      if (state.phase !== 'seasons_reckoning') return prevState;
+      const tablet = state.firedTablets[action.tabletIndex];
+      if (!tablet || tablet.turn !== state.turn) return prevState;
+      if (tablet.revisionMode && tablet.revisionMode !== 'truth') return prevState;
+      tablet.originalQuote = tablet.originalQuote ?? tablet.quote;
+      const alt = buildAlternateMythQuotes(tablet);
+      if (action.mode === 'scraped') {
+        tablet.revisionMode = 'scraped';
+        tablet.quote = alt.censored;
+        state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+        for (const m of Object.values(state.ministers)) {
+          if (m.status === 'disgruntled' || m.status === 'plotting') {
+            m.loyalty = clamp(m.loyalty + 6, 0, 100);
+            m.status = getMinisterStatusFromLoyalty(m.loyalty);
+          }
+        }
+        if (!state.narrativeFlags.includes('archive_tablet_scraped')) {
+          state.narrativeFlags.push('archive_tablet_scraped');
+        }
+        state.turnEventsLog.push(
+          'Bronze stylus scraped shame from wet clay (+6 Mandate, +6 loyalty to restless court).',
+        );
+      } else {
+        if (state.stockpile.silver < 15 && state.scribes < 2) return prevState;
+        if (state.stockpile.silver >= 15) {
+          state.stockpile.silver -= 15;
+        } else {
+          state.scribes = Math.max(0, state.scribes - 1);
+        }
+        tablet.revisionMode = 'propaganda';
+        tablet.quote = alt.mythic;
+        state.legitimacy = clamp(state.legitimacy + 10, 0, 100);
+        if (state.kilnState) {
+          state.kilnState.propagandaBackfireUntilTurn = Math.max(
+            state.kilnState.propagandaBackfireUntilTurn,
+            state.turn + 2,
+          );
+        }
+        if (!state.narrativeFlags.includes('archive_tablet_propaganda')) {
+          state.narrativeFlags.push('archive_tablet_propaganda');
+        }
+        state.turnEventsLog.push(
+          'Scribes gilded wet clay into imperial triumph (+10 Mandate; risks backfire if walls breach).',
+        );
+      }
       return state;
     }
 

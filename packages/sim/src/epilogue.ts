@@ -380,6 +380,24 @@ export const EPILOGUE_STRATUM_CATALOG: readonly EpilogueStratumEntry[] = [
     render: () =>
       `Barred Outer Camp: Cold fire-rings and broken pottery just outside the outer ditch mark where displaced families traded their last bronze for water before marching on.`,
   },
+  {
+    id: 'flag_archive_tablet_scraped',
+    priority: 87,
+    predicate: (s) =>
+      s.narrativeFlags.includes('archive_tablet_scraped') ||
+      s.firedTablets.some((t) => t.revisionMode === 'scraped'),
+    render: () =>
+      `Raking-Light Erasures: Beneath a harsh lamp angle, curators spotted bronze-stylus gouge grooves across baked palace tablets where shameful defeats were hastily smoothed away.`,
+  },
+  {
+    id: 'flag_archive_tablet_propaganda',
+    priority: 87,
+    predicate: (s) =>
+      s.narrativeFlags.includes('archive_tablet_propaganda') ||
+      s.firedTablets.some((t) => t.revisionMode === 'propaganda'),
+    render: () =>
+      `Gilded Boast Formula: Late-reign royal inscriptions switch abruptly to sweeping triumph hymns—far grander than the charred arrow-debris unearthed in the same courtyard.`,
+  },
   // Districts, refugees, federates, ministers, Iron Rebirth & literacy
   {
     id: 'refugees_quarter',
@@ -539,6 +557,49 @@ export function buildEpilogueReport(state: GameState, forced?: LegacyEndingId): 
     .slice(0, 6)
     .map((entry) => entry.render(state, kingdom.name, kingdom.ruler, archiveIntegrity));
 
+  const scrapedCount = state.firedTablets.filter((t) => t.revisionMode === 'scraped').length;
+  const propagandaCount = state.firedTablets.filter((t) => t.revisionMode === 'propaganda').length;
+  const totalCount = Math.max(1, state.firedTablets.length);
+  const truthCount = state.firedTablets.length - scrapedCount - propagandaCount;
+  const truthRatio = Number((Math.max(0, truthCount) / totalCount).toFixed(2));
+  const fallenRivals = Object.values(state.nodes).filter(
+    (n) => !n.isPlayer && n.status === 'fallen',
+  ).length;
+
+  const museumVerdict: NonNullable<EpilogueReport['museumVerdict']> =
+    propagandaCount >= 2 && (propagandaCount >= scrapedCount || fallenRivals >= 2)
+      ? {
+          id: 'imperial_myth',
+          title: 'The Myth of the Undefeated King',
+          stampLabel: 'IMPERIAL MYTH',
+          summary:
+            fallenRivals >= 2
+              ? `With ${fallenRivals} rival archives turned to ash, modern textbooks largely accepted ${kingdom.ruler}’s gilded boasts—remembering a desperate siege as a golden imperial age.`
+              : `${kingdom.ruler}’s scribes gilded ${propagandaCount} tablets into sweeping triumph hymns, casting an enduring legend over the ruins.`,
+          truthRatio,
+          scrapedCount,
+          propagandaCount,
+        }
+      : scrapedCount >= 2 || truthRatio < 0.75
+        ? {
+            id: 'gouged_archive',
+            title: 'The Gouged Archive',
+            stampLabel: 'EVIDENCE OF CENSORSHIP',
+            summary: `Under raking light, 1929 excavators uncovered ${scrapedCount} physically scraped clay erasures and ${propagandaCount} rewritten boasts—exposing royal cover-ups beside the ash horizon.`,
+            truthRatio,
+            scrapedCount,
+            propagandaCount,
+          }
+        : {
+            id: 'honest_archive',
+            title: 'The Honest Archive',
+            stampLabel: 'VERIFIED ARCHIVE',
+            summary: `With ${Math.round(truthRatio * 100)}% of baked tablets left unedited, ${kingdom.name}’s kiln became the Rosetta Stone of the Bronze Age Collapse—trusted verbatim three millennia later.`,
+            truthRatio,
+            scrapedCount,
+            propagandaCount,
+          };
+
   return {
     endingId,
     title: meta[endingId].title,
@@ -556,5 +617,6 @@ export function buildEpilogueReport(state: GameState, forced?: LegacyEndingId): 
     },
     tablets: excavatedTablets,
     archaeologistNotes,
+    museumVerdict,
   };
 }

@@ -1,4 +1,5 @@
 import { exportChronicleSnapshot, KINGDOMS, type EpilogueReport, type GameState } from '@last-kiln/sim';
+import { getFxSprite, getVerdictStampSprite } from '../assets/assetManifest';
 import { VIGNETTES } from '../assets/vignettes';
 import { useGameStore } from '../store/gameStore';
 
@@ -182,6 +183,37 @@ export function EpilogueView() {
       </header>
 
       <section className="panel-surface" style={{ padding: '20px 24px' }}>
+        {report.museumVerdict && (
+          <div className="museum-verdict-banner" data-verdict={report.museumVerdict.id}>
+            {(() => {
+              const stampSrc = getVerdictStampSprite(
+                report.museumVerdict.id === 'imperial_myth'
+                  ? 'stamp_verdict_myth'
+                  : report.museumVerdict.id === 'gouged_archive'
+                    ? 'stamp_verdict_gouged'
+                    : 'stamp_verdict_honest',
+              );
+              return stampSrc ? (
+                <img src={stampSrc} alt="" aria-hidden="true" className="verdict-stamp-img" />
+              ) : null;
+            })()}
+            <div className="museum-verdict-copy">
+              <div className="decree-kicker" style={{ marginBlockEnd: '2px' }}>
+                1929 MUSEUM VERDICT — {report.museumVerdict.stampLabel}
+              </div>
+              <h2 className="display-font" style={{ fontSize: '1.22rem', marginBlockEnd: '4px' }}>
+                {report.museumVerdict.title}
+              </h2>
+              <p style={{ fontSize: '0.94rem', lineHeight: 1.5 }}>{report.museumVerdict.summary}</p>
+              <div className="museum-verdict-tallies tabular">
+                <span>Truth Ratio: <strong>{Math.round(report.museumVerdict.truthRatio * 100)}%</strong></span>
+                <span>Scraped: <strong>{report.museumVerdict.scrapedCount}</strong></span>
+                <span>Gilded Myth: <strong>{report.museumVerdict.propagandaCount}</strong></span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <h2 className="panel-title" style={{ marginBlockEnd: '8px' }}>
           Curator’s Field Summary — {kingdom.name} (Seed {game.seedProfile.seed})
         </h2>
@@ -246,24 +278,42 @@ export function EpilogueView() {
           Catalogued Clay Tablets Recovered From the Royal Kiln ({report.tablets.length})
         </h2>
         <div className="excavated-tablet-grid">
-          {report.tablets.map((t, i) => (
-            <article key={i} className="excavated-tablet" data-damaged={t.damaged}>
-              <div className="stepper-row">
-                <span className="decree-kicker">
-                  TABLET #{i + 1} • {t.yearBce} BCE ({t.season.toUpperCase()})
-                </span>
-                <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--ink-500)' }}>
-                  {t.damaged ? `FRACTURED (Lit T${t.literacyTierAtFiring})` : `INTACT (Lit T${t.literacyTierAtFiring})`}
-                </span>
-              </div>
-              <h3 className="display-font" style={{ fontSize: '0.96rem' }}>
-                {t.headline}
-              </h3>
-              <p style={{ fontSize: '0.9rem', fontStyle: 'italic', lineHeight: 1.5 }}>
-                “{t.quote}”
-              </p>
-            </article>
-          ))}
+          {report.tablets.map((t, i) => {
+            const rev = t.revisionMode ?? 'truth';
+            return (
+              <article key={i} className="excavated-tablet" data-damaged={t.damaged} data-revision={rev}>
+                {rev === 'scraped' && getFxSprite('fx_clay_gouge') && (
+                  <img
+                    src={getFxSprite('fx_clay_gouge')!}
+                    alt=""
+                    aria-hidden="true"
+                    className="clay-gouge-overlay"
+                  />
+                )}
+                <div className="stepper-row">
+                  <span className="decree-kicker">
+                    TABLET #{i + 1} • {t.yearBce} BCE ({t.season.toUpperCase()})
+                    {rev === 'scraped' && <span className="gouged-clay-badge">GOUGED</span>}
+                    {rev === 'propaganda' && <span className="gilded-myth-badge">PROPAGANDA</span>}
+                  </span>
+                  <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--ink-500)' }}>
+                    {t.damaged ? `FRACTURED (Lit T${t.literacyTierAtFiring})` : `INTACT (Lit T${t.literacyTierAtFiring})`}
+                  </span>
+                </div>
+                <h3 className="display-font" style={{ fontSize: '0.96rem' }}>
+                  {t.headline}
+                </h3>
+                <p style={{ fontSize: '0.9rem', fontStyle: 'italic', lineHeight: 1.5 }}>
+                  “{t.quote}”
+                </p>
+                {t.originalQuote && rev !== 'truth' && (
+                  <p className="tablet-buried-truth">
+                    Under raking light, traces remain of the earlier draft: “{t.originalQuote}”
+                  </p>
+                )}
+              </article>
+            );
+          })}
         </div>
       </section>
     </main>

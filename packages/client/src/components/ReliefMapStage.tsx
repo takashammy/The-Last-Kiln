@@ -98,7 +98,10 @@ export function ReliefMapStage() {
   const piracyPct = Math.round(getEffectiveRoutePiracy(game, activeRoute) * 100);
   const ironCost = getIronResearchCost(game);
   const arkCost = getExodusArkCost(game);
-  const canScrap = game.pillars.metallurgy.tier <= 2;
+  const canScrap =
+    game.pillars.metallurgy.tier <= 3 || game.stockpile.tin < BRONZE_BATCH_TIN;
+  const brittleStock = game.kilnState?.brittleBronzeStock ?? 0;
+  const cedarStoked = Boolean(game.kilnState?.cedarStokedThisTurn);
 
   return (
     <section
@@ -317,6 +320,7 @@ export function ReliefMapStage() {
                   {canScrap && (
                     <button
                       type="button"
+                      id="btn-toggle-scrap"
                       className="btn-subtle"
                       aria-pressed={game.allocations.useScrapSmelting}
                       onClick={() =>
@@ -328,9 +332,15 @@ export function ReliefMapStage() {
                       }
                     >
                       {game.allocations.useScrapSmelting
-                        ? '✓ Using Tin-Free Arsenical Scrap'
-                        : 'Switch to Tin-Free Arsenical Scrap (T2)'}
+                        ? '✓ Desperate Brittle Bronze (Tin-Free)'
+                        : 'Desperate Brittle Bronze (Tin-Free Scrap)'}
                     </button>
+                  )}
+
+                  {brittleStock > 0 && (
+                    <div className="brittle-bronze-warn tabular" id="badge-brittle-bronze">
+                      Brittle Stock: {brittleStock} batch{brittleStock === 1 ? '' : 'es'} (25% snap risk in assault)
+                    </div>
                   )}
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingBlockStart: '4px', borderBlockStart: '1px solid var(--border-hairline)' }}>
@@ -358,6 +368,19 @@ export function ReliefMapStage() {
                           ? `✓ Stoking Bloomery (-${ironCost.timber} Timber, -${ironCost.silver} Silver → +${ironCost.pipsGain} Pips)`
                           : `Stoke Bloomery Iron (-${ironCost.timber} Timber, -${ironCost.silver} Silver → +${ironCost.pipsGain} Pips)`}
                     </button>
+                    {game.ironPips < 12 && (
+                      <button
+                        type="button"
+                        id="btn-stoke-cedar"
+                        className="seg-btn cedar-stoke-btn"
+                        disabled={cedarStoked || game.citadelIntegrity <= 12}
+                        onClick={() => dispatch({ type: 'STOKE_BLOOMERY_CEDAR' })}
+                      >
+                        {cedarStoked
+                          ? '✓ Palace Cedars Burned This Season'
+                          : 'Stoke Palace Cedar (+1 Iron Now • -8 Mandate, -6 Walls)'}
+                      </button>
+                    )}
                   </div>
                 </div>
 

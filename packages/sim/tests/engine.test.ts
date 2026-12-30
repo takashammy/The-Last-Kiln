@@ -803,4 +803,112 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(bartered.legitimacy).toBe(40);
     expect(bartered.narrativeFlags).toContain('refugee_camp_turned_away');
   });
+
+  it('supports Wave B: wet-clay revision, no double edit, cedar stoking, brittle bronze, propaganda backfire, and all 3 museum verdicts', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-WAVEB-1' });
+    s.phase = 'relief_map';
+    s.stockpile.tin = 0; // allows desperate scrap smelting even above T2
+    s.stockpile.copper = 30;
+    s.stockpile.timber = 40;
+    s.stockpile.silver = 100;
+    s.legitimacy = 50;
+    s.citadelIntegrity = 70;
+    s.ironPips = 2;
+
+    // 1. Desperate scrap smelting enabled when tin is depleted
+    s = applyAction(s, { type: 'SET_BRONZE_BATCHES', batches: 1, useScrap: true });
+    expect(s.allocations.useScrapSmelting).toBe(true);
+    expect(s.allocations.bronzeBatches).toBe(1);
+
+    // 2. Stoke Palace Cedar sacrifices walls & mandate for +1 instant iron pip (once per turn)
+    s = applyAction(s, { type: 'STOKE_BLOOMERY_CEDAR' });
+    expect(s.ironPips).toBe(3);
+    expect(s.legitimacy).toBe(42);
+    expect(s.citadelIntegrity).toBe(64);
+    expect(s.kilnState.cedarStokedThisTurn).toBe(true);
+    const repeatCedar = applyAction(s, { type: 'STOKE_BLOOMERY_CEDAR' });
+    expect(repeatCedar.ironPips).toBe(3);
+
+    // Confirm brittleBronzeStock increments when kiln fires
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+    s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+    s.activeCrisis = null;
+
+    // 3. Revise wet clay: scrape and propaganda, prevent double revision
+    const scrapeIdx = s.firedTablets.findIndex((t) => t.turn === s.turn);
+    expect(scrapeIdx).toBeGreaterThanOrEqual(0);
+    const beforeQuote = s.firedTablets[scrapeIdx]!.quote;
+    const mandBefore = s.legitimacy;
+    s = applyAction(s, { type: 'REVISE_WET_TABLET', tabletIndex: scrapeIdx, mode: 'scraped' });
+    expect(s.firedTablets[scrapeIdx]!.revisionMode).toBe('scraped');
+    expect(s.firedTablets[scrapeIdx]!.originalQuote).toBe(beforeQuote);
+    expect(s.legitimacy).toBe(mandBefore + 6);
+    expect(s.narrativeFlags).toContain('archive_tablet_scraped');
+    // Cannot revise twice
+    const doubleEdit = applyAction(s, {
+      type: 'REVISE_WET_TABLET',
+      tabletIndex: scrapeIdx,
+      mode: 'propaganda',
+    });
+    expect(doubleEdit.firedTablets[scrapeIdx]!.revisionMode).toBe('scraped');
+
+    // Add a second current-turn tablet and gild it into propaganda
+    s.firedTablets.push({
+      turn: s.turn,
+      yearBce: s.yearBce,
+      season: s.season,
+      headline: 'Grain Barge Delayed',
+      quote: 'Rough gales kept the barley hulls pinned behind Cyprus.',
+      literacyTierAtFiring: 4,
+      damaged: false,
+      category: 'dispatch',
+    });
+    const propIdx = s.firedTablets.length - 1;
+    const silverBefore = s.stockpile.silver;
+    const mandBeforeProp = s.legitimacy;
+    s = applyAction(s, { type: 'REVISE_WET_TABLET', tabletIndex: propIdx, mode: 'propaganda' });
+    expect(s.firedTablets[propIdx]!.revisionMode).toBe('propaganda');
+    expect(s.stockpile.silver).toBe(silverBefore - 15);
+    expect(s.legitimacy).toBe(mandBeforeProp + 10);
+    expect(s.kilnState.propagandaBackfireUntilTurn).toBeGreaterThanOrEqual(s.turn + 2);
+    expect(s.narrativeFlags).toContain('archive_tablet_propaganda');
+
+    // Fire turn -> brittleBronzeStock gains +1 batch
+    s = applyAction(s, { type: 'FIRE_KILN' });
+    expect(s.kilnState.brittleBronzeStock).toBeGreaterThanOrEqual(1);
+
+    // 4. Museum Verdict outcomes: honest_archive, gouged_archive, imperial_myth
+    const honestBase = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-VERDICT-H' });
+    honestBase.phase = 'seasons_reckoning';
+    honestBase.activeCrisis = null;
+    honestBase.citadelIntegrity = 0;
+    const honestEnd = applyAction(honestBase, { type: 'FIRE_KILN' });
+    expect(honestEnd.epilogue?.museumVerdict?.id).toBe('honest_archive');
+
+    const gougedBase = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-VERDICT-G' });
+    gougedBase.firedTablets = [
+      { turn: 1, yearBce: 1192, season: 'spring', headline: 'T1', quote: 'a', literacyTierAtFiring: 4, damaged: false, category: 'dispatch', revisionMode: 'scraped' },
+      { turn: 1, yearBce: 1192, season: 'spring', headline: 'T2', quote: 'b', literacyTierAtFiring: 4, damaged: false, category: 'dispatch', revisionMode: 'scraped' },
+      { turn: 1, yearBce: 1192, season: 'spring', headline: 'T3', quote: 'c', literacyTierAtFiring: 4, damaged: false, category: 'dispatch' },
+    ];
+    gougedBase.phase = 'seasons_reckoning';
+    gougedBase.activeCrisis = null;
+    gougedBase.citadelIntegrity = 0;
+    const gougedEnd = applyAction(gougedBase, { type: 'FIRE_KILN' });
+    expect(gougedEnd.epilogue?.museumVerdict?.id).toBe('gouged_archive');
+
+    const mythBase = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-VERDICT-M' });
+    mythBase.firedTablets = [
+      { turn: 1, yearBce: 1192, season: 'spring', headline: 'T1', quote: 'a', literacyTierAtFiring: 4, damaged: false, category: 'dispatch', revisionMode: 'propaganda' },
+      { turn: 1, yearBce: 1192, season: 'spring', headline: 'T2', quote: 'b', literacyTierAtFiring: 4, damaged: false, category: 'dispatch', revisionMode: 'propaganda' },
+      { turn: 1, yearBce: 1192, season: 'spring', headline: 'T3', quote: 'c', literacyTierAtFiring: 4, damaged: false, category: 'dispatch' },
+    ];
+    mythBase.nodes.hattusa.status = 'fallen';
+    mythBase.nodes.mycenae.status = 'fallen';
+    mythBase.phase = 'seasons_reckoning';
+    mythBase.activeCrisis = null;
+    mythBase.citadelIntegrity = 0;
+    const mythEnd = applyAction(mythBase, { type: 'FIRE_KILN' });
+    expect(mythEnd.epilogue?.museumVerdict?.id).toBe('imperial_myth');
+  });
 });

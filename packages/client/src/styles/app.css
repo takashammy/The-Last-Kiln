@@ -4451,4 +4451,290 @@
       block-size: 12px;
     }
   }
+
+  /* ==========================================================================
+     WAVE B — WET-CLAY REVISION, BRITTLE BRONZE, HEARTH RITUALS & MUSEUM VERDICT
+     ========================================================================== */
+  .brittle-bronze-warn {
+    padding: 4px 8px;
+    border-radius: 3px;
+    background: rgb(164 62 32 / 0.16);
+    border: 1px solid rgb(164 62 32 / 0.55);
+    color: #7d2814;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .cedar-stoke-btn {
+    border-color: #b85d28;
+    background: linear-gradient(180deg, rgb(126 52 24 / 0.16) 0%, rgb(88 32 16 / 0.24) 100%);
+    color: #6b2610;
+    font-weight: 700;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .cedar-stoke-btn:disabled {
+    opacity: 0.85;
+    color: #4f2c1b;
+    background: linear-gradient(180deg, rgb(206 184 156 / 0.72) 0%, rgb(188 164 134 / 0.78) 100%);
+    border-color: rgb(126 78 46 / 0.55);
+  }
+
+  #btn-toggle-scrap {
+    white-space: normal;
+    line-height: 1.25;
+    text-align: center;
+    padding: 5px 8px;
+  }
+
+  .wet-clay-slip {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 4px;
+    border: 1px solid rgb(199 153 72 / 0.36);
+    background: linear-gradient(180deg, rgb(62 45 31 / 0.85) 0%, rgb(42 30 20 / 0.92) 100%);
+  }
+
+  .wet-clay-slip[data-revision='scraped'] {
+    border-color: rgb(196 118 82 / 0.7);
+    background: linear-gradient(180deg, rgb(54 34 26 / 0.92) 0%, rgb(38 24 18 / 0.96) 100%);
+  }
+
+  .wet-clay-slip[data-revision='propaganda'] {
+    border: 1.5px solid #e6b85c;
+    box-shadow: 0 0 12px rgb(230 184 92 / 0.28), inset 0 0 10px rgb(230 184 92 / 0.12);
+    background: linear-gradient(180deg, rgb(76 54 24 / 0.94) 0%, rgb(48 33 14 / 0.97) 100%);
+  }
+
+  .wet-clay-main {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+    flex: 1;
+  }
+
+  .wet-clay-quote {
+    font-size: 0.74rem;
+    font-style: italic;
+    color: #d8c6a8;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .wet-clay-actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .clay-edit-btn {
+    border-radius: 3px;
+    border: 1px solid #c79948;
+    padding: 3px 8px;
+    font-family: var(--font-display);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .clay-scrape-btn {
+    background: linear-gradient(180deg, #5e3828 0%, #3d2116 100%);
+    color: #f6dec8;
+    border-color: #c27d58;
+  }
+
+  .clay-prop-btn {
+    background: linear-gradient(180deg, #8c6422 0%, #5c3e10 100%);
+    color: #fff3cf;
+    border-color: #e8be66;
+  }
+
+  .clay-edit-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .clay-gouge-overlay {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    opacity: 0.45;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .gilded-myth-badge,
+  .gouged-clay-badge {
+    display: inline-block;
+    margin-inline-start: 6px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    vertical-align: middle;
+  }
+
+  .gilded-myth-badge {
+    background: #d4a038;
+    color: #1f1406;
+  }
+
+  .gouged-clay-badge {
+    background: #8f3a26;
+    color: #fce7d6;
+  }
+
+  .kiln-chamber-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .kiln-ember-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .kiln-ember-row .kiln-chamber-note {
+    flex: 1;
+    min-inline-size: 180px;
+    line-height: 1.3;
+    font-size: 0.78rem;
+  }
+
+  .kiln-coals-btn {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 4px;
+    border: 1px solid #d47b34;
+    background: linear-gradient(180deg, #6e2b14 0%, #3d160a 100%);
+    color: #ffdcb3;
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: inset 0 0 8px rgb(255 128 48 / 0.25);
+    transition: box-shadow 0.2s ease, transform 0.15s ease;
+  }
+
+  .kiln-coals-btn:hover,
+  .kiln-coals-btn[data-stoked='true'] {
+    border-color: #ffbd66;
+    color: #fff3dd;
+    box-shadow: 0 0 18px rgb(255 122 36 / 0.72), inset 0 0 12px rgb(255 164 68 / 0.45);
+    transform: translateY(-1px);
+  }
+
+  .kiln-chamber-card[data-stoked='true'] {
+    box-shadow: 0 0 32px rgb(235 104 28 / 0.5), inset 0 0 42px rgb(255 122 36 / 0.22);
+  }
+
+  @keyframes kilnSlideHeat {
+    0% {
+      transform: translateY(0);
+      filter: brightness(1);
+    }
+    45% {
+      transform: translateY(-4px);
+      filter: brightness(1.22) saturate(1.25);
+    }
+    100% {
+      transform: translateY(0);
+      filter: brightness(1.38) saturate(1.3);
+    }
+  }
+
+  .kiln-oven-sliding {
+    animation: kilnSlideHeat 0.52s ease forwards;
+  }
+
+  .museum-verdict-banner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 18px;
+    margin-block-end: 16px;
+    border-radius: 5px;
+    border: 1.5px solid #a6772e;
+    background: linear-gradient(135deg, rgb(246 236 212 / 0.92) 0%, rgb(228 210 176 / 0.92) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 250 236 / 0.8), 0 6px 18px rgb(24 16 8 / 0.16);
+  }
+
+  .museum-verdict-banner[data-verdict='imperial_myth'] {
+    border-color: #c89428;
+    background: linear-gradient(135deg, rgb(248 232 184 / 0.95) 0%, rgb(224 196 130 / 0.95) 100%);
+  }
+
+  .museum-verdict-banner[data-verdict='gouged_archive'] {
+    border-color: #9e4228;
+    background: linear-gradient(135deg, rgb(242 222 208 / 0.95) 0%, rgb(220 192 174 / 0.95) 100%);
+  }
+
+  .verdict-stamp-img {
+    inline-size: 92px;
+    block-size: 92px;
+    object-fit: contain;
+    flex-shrink: 0;
+    filter: drop-shadow(0 4px 10px rgb(24 12 6 / 0.35));
+    transform: rotate(-6deg);
+  }
+
+  .museum-verdict-copy {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .museum-verdict-tallies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-block-start: 6px;
+    font-size: 0.78rem;
+    color: var(--ink-700);
+  }
+
+  .excavated-tablet {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .excavated-tablet[data-revision='propaganda'] {
+    border: 1.5px solid #c99732;
+    box-shadow: inset 0 0 18px rgb(214 164 56 / 0.18);
+  }
+
+  .tablet-buried-truth {
+    margin-block-start: 6px;
+    padding-block-start: 5px;
+    border-block-start: 1px dashed rgb(120 72 48 / 0.45);
+    font-size: 0.78rem;
+    color: #6b3822;
+    font-style: italic;
+  }
 }

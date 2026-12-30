@@ -42,6 +42,13 @@ function loadSavedState(): GameState | null {
           refugeeCamp: null,
         };
       }
+      if (!parsed.kilnState) {
+        parsed.kilnState = {
+          brittleBronzeStock: 0,
+          cedarStokedThisTurn: false,
+          propagandaBackfireUntilTurn: 0,
+        };
+      }
       return parsed;
     }
     return null;
@@ -185,6 +192,19 @@ export const useGameStore = create<ClientStore>((set, get) => ({
       case 'SET_ROUTE_ORDER':
       case 'TOGGLE_IRON_BLOOMERY':
         soundEngine.playBronzePing();
+        break;
+      case 'STOKE_BLOOMERY_CEDAR':
+        soundEngine.playHearthStoke();
+        announcement = 'Palace cedar hurled into the bloomery furnace (+1 Iron pip, -8 Mandate, -6 Walls).';
+        break;
+      case 'REVISE_WET_TABLET':
+        if (action.mode === 'scraped') {
+          soundEngine.playClayScrape();
+          announcement = 'Bronze stylus scraped across wet clay (+6 Mandate; gouge marks left).';
+        } else {
+          soundEngine.playCylinderSeal();
+          announcement = 'Tablet gilded into imperial propaganda (+10 Mandate, -15 Silver).';
+        }
         break;
       case 'SET_ROUTE_ESCORT':
         soundEngine.playTokenDrop();

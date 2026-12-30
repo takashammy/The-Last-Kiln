@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { PALACE_DECREES } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
 import { VIGNETTES } from '../assets/vignettes';
-import { getEventSprite, getStanceSprite } from '../assets/assetManifest';
+import { getEventSprite, getFxSprite, getStanceSprite } from '../assets/assetManifest';
+import { soundEngine } from '../audio/soundscape';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
 
 const PRESERVATION_BY_LIT: Record<number, { pct: number; label: string }> = {
@@ -16,13 +17,20 @@ export function ReckoningStage() {
   const game = useGameStore((s) => s.game);
   const dispatch = useGameStore((s) => s.dispatch);
   const [firingKiln, setFiringKiln] = useState(false);
+  const [coalsStoked, setCoalsStoked] = useState(false);
+  const clayGougeSprite = getFxSprite('fx_clay_gouge');
 
   const crisis = game.activeCrisis;
   const readyToFireKiln = !crisis || Boolean(crisis.resolvedStanceId);
   const litTier = game.pillars.literacy.tier;
   const preservation = PRESERVATION_BY_LIT[litTier] ?? PRESERVATION_BY_LIT[4]!;
 
-  // Build wet-clay tablets queued to bake in this season's kiln
+  // Editable wet-clay tablets created THIS turn (can be scraped or turned into gilded propaganda before firing)
+  const currentTurnTablets = game.firedTablets
+    .map((tablet, tabletIndex) => ({ tablet, tabletIndex }))
+    .filter(({ tablet }) => tablet.turn === game.turn);
+
+  // Build wet-clay queue fallback summary when no firedTablets exist yet this turn
   const wetQueue: { tag: string; title: string }[] = [];
   for (const d of game.activeDispatches) {
     if (d.answeredChoiceId) {
@@ -47,6 +55,12 @@ export function ReckoningStage() {
       title: `${crisis.title}${chosen ? ` — ${chosen.label}` : ''}`,
     });
   }
+
+  const triggerStokeCoals = () => {
+    soundEngine.playHearthStoke();
+    setCoalsStoked(true);
+    window.setTimeout(() => setCoalsStoked(false), 950);
+  };
 
   const triggerKilnFiring = () => {
     if (!readyToFireKiln || firingKiln) return;
@@ -166,8 +180,8 @@ export function ReckoningStage() {
               The Kiln Awaits This Season’s Tablets
             </h2>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.48 }}>
-              No storm or armada reached your inner gate this season. Fire the Royal Kiln to bake this season’s wet clay
-              tablets into permanent history, resolve maritime convoys, and step into the next season.
+              No storm or armada reached your inner gate this season. Revise any wet clay tablets below before firing
+              the Royal Kiln to bake them into permanent history.
             </p>
           </div>
           <figure className="vignette-frame quiet-vignette">
@@ -177,10 +191,14 @@ export function ReckoningStage() {
       )}
 
       <div className="reckoning-lower-grid">
-        <div className="kiln-chamber-card" data-firing={firingKiln ? 'true' : 'false'}>
+        <div
+          className={`kiln-chamber-card${firingKiln ? ' kiln-oven-sliding' : ''}`}
+          data-firing={firingKiln ? 'true' : 'false'}
+          data-stoked={coalsStoked ? 'true' : 'false'}
+        >
           <div className="stepper-row">
             <h3 className="panel-title" style={{ color: '#f7e6c6' }}>
-              Royal Kiln Chamber — Wet Clay Queue ({wetQueue.length})
+              Royal Kiln Chamber — Wet Clay Queue ({currentTurnTablets.length || wetQueue.length})
             </h3>
             <span className="tabular kiln-preservation-pill" data-low={litTier <= 2 ? 'true' : 'false'}>
               {preservation.label}
@@ -188,17 +206,81 @@ export function ReckoningStage() {
           </div>
 
           <ul className="wet-clay-queue">
-            {wetQueue.length > 0 ? (
+            {currentTurnTablets.length > 0 ? (
+              currentTurnTablets.slice(-5).map(({ tablet, tabletIndex }) => {
+                const rev = tablet.revisionMode ?? 'truth';
+                const alreadyEdited = rev !== 'truth';
+                return (
+                  <li key={tabletIndex} className="wet-clay-slip" data-revision={rev}>
+                    {rev === 'scraped' && clayGougeSprite && (
+                      <img src={clayGougeSprite} alt="" aria-hidden="true" className="clay-gouge-overlay" />
+                    )}
+                    <div className="wet-clay-main">
+                      <span className="wet-clay-tag">
+                        {tablet.category.toUpperCase()}
+                        {rev === 'propaganda' && (
+                          <span className="gilded-myth-badge">GILDED MYTH</span>
+                        )}
+                        {rev === 'scraped' && (
+                          <span className="gouged-clay-badge">SCRAPED</span>
+                        )}
+                      </span>
+                      <span className="wet-clay-title">{tablet.headline}</span>
+                      <span className="wet-clay-quote">“{tablet.quote}”</span>
+                    </div>
+                    {!alreadyEdited && !firingKiln && (
+                      <div className="wet-clay-actions" role="group" aria-label="Revise wet clay tablet">
+                        <button
+                          type="button"
+                          id={`btn-revise-scrape-${tabletIndex}`}
+                          className="clay-edit-btn clay-scrape-btn"
+                          title="Physically scrape away the original text (+6 Mandate, leaves raking-light gouge marks)"
+                          onClick={() =>
+                            dispatch({
+                              type: 'REVISE_WET_TABLET',
+                              tabletIndex,
+                              mode: 'scraped',
+                            })
+                          }
+                        >
+                          Scrape (+6 Mandate)
+                        </button>
+                        <button
+                          type="button"
+                          id={`btn-revise-prop-${tabletIndex}`}
+                          className="clay-edit-btn clay-prop-btn"
+                          disabled={game.stockpile.silver < 15}
+                          title="Rewrite as a triumph hymn (+10 Mandate, -15 Silver; risks backfire on breach)"
+                          onClick={() =>
+                            dispatch({
+                              type: 'REVISE_WET_TABLET',
+                              tabletIndex,
+                              mode: 'propaganda',
+                            })
+                          }
+                        >
+                          Propaganda (+10, -15S)
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })
+            ) : wetQueue.length > 0 ? (
               wetQueue.slice(0, 5).map((item, idx) => (
-                <li key={idx} className="wet-clay-slip">
-                  <span className="wet-clay-tag">{item.tag}</span>
-                  <span className="wet-clay-title">{item.title}</span>
+                <li key={idx} className="wet-clay-slip" data-revision="truth">
+                  <div className="wet-clay-main">
+                    <span className="wet-clay-tag">{item.tag}</span>
+                    <span className="wet-clay-title">{item.title}</span>
+                  </div>
                 </li>
               ))
             ) : (
-              <li className="wet-clay-slip">
-                <span className="wet-clay-tag">SEASON LEDGER</span>
-                <span className="wet-clay-title">Standard seasonal tribute &amp; maritime tally ready for baking.</span>
+              <li className="wet-clay-slip" data-revision="truth">
+                <div className="wet-clay-main">
+                  <span className="wet-clay-tag">SEASON LEDGER</span>
+                  <span className="wet-clay-title">Standard seasonal tribute &amp; maritime tally ready for baking.</span>
+                </div>
               </li>
             )}
           </ul>
@@ -206,20 +288,32 @@ export function ReckoningStage() {
           <div className="kiln-chamber-footer">
             <span className="kiln-chamber-note">
               {firingKiln
-                ? 'Embers surging — baking clay tablets to ceramic permanence...'
+                ? 'Embers surging — sliding tablets into the oven...'
                 : readyToFireKiln
-                  ? 'Once fired, these tablets survive 3,000 years for future archaeologists.'
+                  ? 'Edit wet clay while it is soft. Once fired, it endures 3,000 years.'
                   : 'Choose a tactical crisis stance above before firing the oven.'}
             </span>
-            <button
-              type="button"
-              id="btn-chamber-fire-kiln"
-              className="kiln-btn"
-              disabled={!readyToFireKiln || firingKiln}
-              onClick={triggerKilnFiring}
-            >
-              {firingKiln ? 'Baking Tablets...' : 'Fire the Royal Kiln →'}
-            </button>
+            <div className="kiln-ember-row">
+              <button
+                type="button"
+                id="btn-stoke-kiln-coals"
+                className="kiln-coals-btn"
+                data-stoked={coalsStoked ? 'true' : 'false'}
+                onClick={triggerStokeCoals}
+                title="Fan the cedar charcoal embers before baking"
+              >
+                {coalsStoked ? 'Embers Blazing!' : 'Stoke Kiln Coals'}
+              </button>
+              <button
+                type="button"
+                id="btn-chamber-fire-kiln"
+                className="kiln-btn"
+                disabled={!readyToFireKiln || firingKiln}
+                onClick={triggerKilnFiring}
+              >
+                {firingKiln ? 'Baking Tablets...' : 'Fire the Royal Kiln →'}
+              </button>
+            </div>
           </div>
         </div>
 
