@@ -110,8 +110,14 @@ export function ReckoningStage() {
           <div className="crisis-header-grid">
             <div>
               <div className="decree-kicker" style={{ color: '#f4a27e' }}>
-                SEASONAL CRISIS — {crisis.kind.replace(/_/g, ' ').toUpperCase()}
+                {crisis.act === 2 ? 'ACT II — INNER RECKONING' : 'ACT I — FIRST SHOCK'} •{' '}
+                {crisis.kind.replace(/_/g, ' ').toUpperCase()}
               </div>
+              {crisis.act === 2 && crisis.act1ChoiceLabel && (
+                <div style={{ fontSize: '0.76rem', color: '#e9c890', marginBlockStart: '2px' }}>
+                  Following Act I: <strong>{crisis.act1ChoiceLabel}</strong>
+                </div>
+              )}
               <h2 className="display-font" style={{ fontSize: '1.3rem', marginBlock: '4px', color: '#fff3dc' }}>
                 {crisis.title}
               </h2>

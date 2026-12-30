@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   applyAction,
+  createInitialHeirs,
   createInitialState,
   type CampaignMode,
   type GameAction,
@@ -57,6 +58,16 @@ function loadSavedState(): GameState | null {
           forgeriesExposed: 0,
           royalMarriageNode: null,
           lastEnvoyLog: null,
+        };
+      }
+      if (!parsed.courtIntrigue) {
+        parsed.courtIntrigue = {
+          activeClash: null,
+          lastClashTurn: 0,
+          ministerEvidence: {},
+          heirs: createInitialHeirs(parsed.kingdomId),
+          scribeFocusLens: 'ledger',
+          witnessPairs: [],
         };
       }
       return parsed;

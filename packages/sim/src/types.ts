@@ -297,6 +297,9 @@ export interface CrisisEvent {
   stances: CrisisStance[];
   resolvedStanceId?: string;
   outcomeText?: string;
+  act?: 1 | 2;
+  act1ChoiceLabel?: string;
+  act1BrokeThrough?: boolean;
 }
 
 export type TabletRevisionMode = 'truth' | 'scraped' | 'propaganda';
@@ -334,6 +337,47 @@ export interface DiplomacyState {
   forgeriesExposed: number;
   royalMarriageNode: NodeId | null;
   lastEnvoyLog: string | null;
+}
+
+export type ScribeFocusLens = 'ledger' | 'charts' | 'court';
+export type ConspiracyEvidence = 'none' | 'watched' | 'intercepted';
+
+export interface RoyalHeirState {
+  id: string;
+  name: string;
+  title: string;
+  auraSummary: string;
+  auraKind: 'trade' | 'defense' | 'literacy' | 'mandate';
+  status: 'court' | 'marriage_pledge' | 'leading_wall' | 'captured';
+  deployedNode?: NodeId;
+}
+
+export interface ActiveCourtClash {
+  id: string;
+  title: string;
+  ministerA: MinisterId;
+  ministerB: MinisterId;
+  body: string;
+  labelA: string;
+  labelB: string;
+  compromiseCostSilver: number;
+}
+
+export interface WitnessCrossExam {
+  dispatchId: string;
+  witnessA: { name: string; claim: string; voucher: MinisterId };
+  witnessB: { name: string; claim: string; voucher: MinisterId };
+  realSide: 'a' | 'b';
+  resolved?: 'a' | 'b';
+}
+
+export interface CourtIntrigueState {
+  activeClash: ActiveCourtClash | null;
+  lastClashTurn: number;
+  ministerEvidence: Partial<Record<MinisterId, ConspiracyEvidence>>;
+  heirs: RoyalHeirState[];
+  scribeFocusLens: ScribeFocusLens;
+  witnessPairs: WitnessCrossExam[];
 }
 
 export interface CollapseSeedProfile {
@@ -523,6 +567,7 @@ export interface GameState {
   warTable: WarTableState;
   kilnState: KilnFoundryState;
   diplomacy: DiplomacyState;
+  courtIntrigue: CourtIntrigueState;
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
@@ -558,6 +603,20 @@ export type GameAction =
       counterfeit?: boolean;
       spoofSender?: NodeId;
     }
+  | { type: 'RESOLVE_COURT_CLASH'; choice: 'back_a' | 'back_b' | 'compromise' }
+  | {
+      type: 'INVESTIGATE_MINISTER';
+      ministerId: MinisterId;
+      method: 'watch_scribe' | 'intercept_note' | 'public_trial';
+    }
+  | {
+      type: 'DEPLOY_ROYAL_HEIR';
+      heirId: string;
+      order: 'marriage_pledge' | 'lead_wall' | 'recall_court';
+      targetNode?: NodeId;
+    }
+  | { type: 'SET_SCRIBE_FOCUS_LENS'; lens: ScribeFocusLens }
+  | { type: 'CROSS_EXAMINE_WITNESS'; dispatchId: string; pick: 'a' | 'b' }
   | { type: 'ADVANCE_TO_RELIEF_MAP' }
   | { type: 'SET_BRONZE_BATCHES'; batches: number; useScrap?: boolean }
   | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }

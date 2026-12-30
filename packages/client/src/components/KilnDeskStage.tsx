@@ -177,6 +177,71 @@ export function KilnDeskStage() {
                   </div>
                 )}
 
+                {game.pillars.literacy.tier <= 3 && (
+                  <div className="scribe-lens-bar" style={{ position: 'relative', zIndex: 1 }}>
+                    <span className="decree-kicker">SCRIBE FOCUS LENS:</span>
+                    {(
+                      [
+                        { id: 'ledger', label: 'Vault Ledger', icon: 'icon_lens_ledger' },
+                        { id: 'charts', label: 'Harbor Charts', icon: 'icon_lens_charts' },
+                        { id: 'court', label: 'Court Dossiers', icon: 'icon_lens_court' },
+                      ] as const
+                    ).map((lens) => (
+                      <button
+                        key={lens.id}
+                        type="button"
+                        id={`btn-lens-${lens.id}`}
+                        className="lens-chip-btn"
+                        aria-pressed={game.courtIntrigue?.scribeFocusLens === lens.id}
+                        onClick={() => dispatch({ type: 'SET_SCRIBE_FOCUS_LENS', lens: lens.id })}
+                      >
+                        {getUiSprite(lens.icon) && (
+                          <img src={getUiSprite(lens.icon)!} alt="" aria-hidden="true" style={{ inlineSize: '16px', blockSize: '16px' }} />
+                        )}
+                        {lens.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {(() => {
+                  const pair = game.courtIntrigue?.witnessPairs?.find((w) => w.dispatchId === active.id);
+                  if (!pair) return null;
+                  return (
+                    <div className="witness-cross-box" style={{ position: 'relative', zIndex: 1 }}>
+                      <div className="decree-kicker" style={{ marginBlockEnd: '4px' }}>
+                        CONFLICTING WITNESSES — CROSS-EXAMINE
+                      </div>
+                      <div className="witness-pair-grid">
+                        <button
+                          type="button"
+                          id="btn-witness-a"
+                          className="witness-card-btn"
+                          disabled={Boolean(pair.resolved)}
+                          data-picked={pair.resolved === 'a'}
+                          onClick={() => dispatch({ type: 'CROSS_EXAMINE_WITNESS', dispatchId: active.id, pick: 'a' })}
+                        >
+                          <strong>{pair.witnessA.name}</strong>
+                          <span className="witness-voucher">Vouched by {game.ministers[pair.witnessA.voucher]?.name}</span>
+                          <em>“{pair.witnessA.claim}”</em>
+                        </button>
+                        <button
+                          type="button"
+                          id="btn-witness-b"
+                          className="witness-card-btn"
+                          disabled={Boolean(pair.resolved)}
+                          data-picked={pair.resolved === 'b'}
+                          onClick={() => dispatch({ type: 'CROSS_EXAMINE_WITNESS', dispatchId: active.id, pick: 'b' })}
+                        >
+                          <strong>{pair.witnessB.name}</strong>
+                          <span className="witness-voucher">Vouched by {game.ministers[pair.witnessB.voucher]?.name}</span>
+                          <em>“{pair.witnessB.claim}”</em>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="reply-seal-list" role="group" aria-label="Reply Seal Choices" style={{ position: 'relative', zIndex: 1 }}>
                   {active.choices.map((choice) => {
                     const chosen = active.answeredChoiceId === choice.id;

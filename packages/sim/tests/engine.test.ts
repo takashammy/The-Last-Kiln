@@ -989,4 +989,62 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     }
     expect(sawExposure).toBe(true);
   });
+
+  it('supports Wave D: Throne Room Clashes, Conspiracy Hunts, Royal Heirs, Scribe Lenses, and Two-Act Crises', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-WAVED-1' });
+    // 1. Scribe Focus Lens
+    s = applyAction(s, { type: 'SET_SCRIBE_FOCUS_LENS', lens: 'charts' });
+    expect(s.courtIntrigue.scribeFocusLens).toBe('charts');
+
+    // 2. Royal Heir deployment & aura
+    const heir = s.courtIntrigue.heirs[1]!;
+    const defBefore = computeTurnForecast(s).homeDefensePower;
+    s = applyAction(s, { type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'lead_wall' });
+    expect(s.courtIntrigue.heirs[1]!.status).toBe('leading_wall');
+    expect(computeTurnForecast(s).homeDefensePower).toBeGreaterThan(defBefore);
+
+    // 3. Conspiracy Hunt with intercepted proof
+    s.ministers.marshal.loyalty = 15;
+    s.ministers.marshal.status = 'plotting';
+    s.stockpile.silver = 100;
+    s = applyAction(s, { type: 'INVESTIGATE_MINISTER', ministerId: 'marshal', method: 'intercept_note' });
+    expect(s.courtIntrigue.ministerEvidence.marshal).toBe('intercepted');
+    s = applyAction(s, { type: 'INVESTIGATE_MINISTER', ministerId: 'marshal', method: 'public_trial' });
+    expect(s.ministers.marshal.status).toBe('exiled');
+    expect(s.stockpile.silver).toBe(115);
+
+    // 4. Throne Room Clash resolution
+    s.courtIntrigue.activeClash = {
+      id: 'clash_timber_fleet_vs_forge',
+      title: 'Test Clash',
+      ministerA: 'admiral',
+      ministerB: 'foundryman',
+      body: 'Clash body.',
+      labelA: 'Back A',
+      labelB: 'Back B',
+      compromiseCostSilver: 30,
+    };
+    s = applyAction(s, { type: 'RESOLVE_COURT_CLASH', choice: 'compromise' });
+    expect(s.courtIntrigue.activeClash).toBeNull();
+
+    // 5. Two-Act Major Crisis progression (Sea Peoples)
+    s.phase = 'seasons_reckoning';
+    s.activeCrisis = {
+      id: 'crisis-2act-test',
+      kind: 'sea_peoples_raid',
+      title: 'Sherden Armada',
+      description: 'Test fleet.',
+      targetNode: 'ugarit',
+      severity: 35,
+      stances: [
+        { id: 'endure_assault', label: 'Hold Walls', available: true, riskLabel: 'Moderate Risk', summary: 'Hold.' },
+      ],
+    };
+    s = applyAction(s, { type: 'RESOLVE_CRISIS_STANCE', stanceId: 'endure_assault' });
+    expect(s.activeCrisis?.act).toBe(2);
+    expect(s.activeCrisis?.resolvedStanceId).toBeUndefined();
+    const act2Id = s.activeCrisis!.stances[0]!.id;
+    s = applyAction(s, { type: 'RESOLVE_CRISIS_STANCE', stanceId: act2Id });
+    expect(s.activeCrisis?.resolvedStanceId).toBe(act2Id);
+  });
 });

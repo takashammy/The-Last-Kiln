@@ -7,7 +7,7 @@ import {
   type DistrictId,
   type MinisterId,
 } from '@last-kiln/sim';
-import { getDistrictSprite, getMinisterSprite } from '../assets/assetManifest';
+import { getDistrictSprite, getMinisterSprite, getVerdictStampSprite } from '../assets/assetManifest';
 import { useGameStore } from '../store/gameStore';
 
 const DISTRICT_ORDER: DistrictId[] = [
@@ -326,7 +326,123 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                         Exile
                       </button>
                     </div>
+
+                    {m.status === 'plotting' && (() => {
+                      const ev = game.courtIntrigue?.ministerEvidence?.[id] ?? 'none';
+                      return (
+                        <div className="conspiracy-hunt-strip">
+                          <span className="decree-kicker" style={{ fontSize: '0.58rem' }}>
+                            EVIDENCE: {ev.toUpperCase()}
+                          </span>
+                          <div className="conspiracy-hunt-btns">
+                            <button
+                              type="button"
+                              id={`btn-hunt-watch-${id}`}
+                              className="clay-edit-btn clay-scrape-btn"
+                              onClick={() => dispatch({ type: 'INVESTIGATE_MINISTER', ministerId: id, method: 'watch_scribe' })}
+                            >
+                              Watch
+                            </button>
+                            <button
+                              type="button"
+                              id={`btn-hunt-intercept-${id}`}
+                              className="clay-edit-btn clay-prop-btn"
+                              disabled={game.stockpile.silver < 25 || ev === 'intercepted'}
+                              onClick={() => dispatch({ type: 'INVESTIGATE_MINISTER', ministerId: id, method: 'intercept_note' })}
+                            >
+                              Note (-25S)
+                            </button>
+                            <button
+                              type="button"
+                              id={`btn-hunt-trial-${id}`}
+                              className="btn-dismantle"
+                              onClick={() => dispatch({ type: 'INVESTIGATE_MINISTER', ministerId: id, method: 'public_trial' })}
+                            >
+                              Trial
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ROYAL HOUSEHOLD — 3 LIVING HEIRS */}
+      <section className="panel-surface" aria-label="Royal Household & Heirs">
+        <div className="stepper-row" style={{ marginBlockEnd: '8px' }}>
+          <div>
+            <h2 className="panel-title">Royal Household &amp; Heirs (3 Bloodline Figures)</h2>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Keep heirs in court for passive auras, deploy them to lead outer walls (+9 Defense), or pledge a marriage to stabilize an ally.
+            </p>
+          </div>
+          {getVerdictStampSprite('heir_crest_royal') && (
+            <img
+              src={getVerdictStampSprite('heir_crest_royal')!}
+              alt=""
+              aria-hidden="true"
+              style={{ inlineSize: '36px', blockSize: '36px', objectFit: 'contain' }}
+            />
+          )}
+        </div>
+        <div className="heir-strip-grid">
+          {(game.courtIntrigue?.heirs ?? []).map((heir) => {
+            const firstAlly = Object.values(game.nodes).find((n) => !n.isPlayer && n.status !== 'fallen');
+            return (
+              <article key={heir.id} className="heir-card" data-status={heir.status}>
+                <div className="stepper-row">
+                  <strong className="display-font" style={{ fontSize: '0.88rem' }}>{heir.name}</strong>
+                  <span className="status-chip" data-status={heir.status === 'captured' ? 'plotting' : 'loyal'}>
+                    {heir.status.replace(/_/g, ' ').toUpperCase()}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--clay-baked)', fontWeight: 600 }}>{heir.title}</div>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>{heir.auraSummary}</p>
+                {heir.status !== 'captured' && (
+                  <div className="heir-actions">
+                    <button
+                      type="button"
+                      className="btn-subtle"
+                      style={{ fontSize: '0.62rem', padding: '3px 7px' }}
+                      disabled={heir.status === 'leading_wall'}
+                      onClick={() => dispatch({ type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'lead_wall' })}
+                    >
+                      Lead Wall
+                    </button>
+                    {firstAlly && (
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        style={{ fontSize: '0.62rem', padding: '3px 7px' }}
+                        disabled={heir.status === 'marriage_pledge'}
+                        onClick={() =>
+                          dispatch({
+                            type: 'DEPLOY_ROYAL_HEIR',
+                            heirId: heir.id,
+                            order: 'marriage_pledge',
+                            targetNode: firstAlly.id,
+                          })
+                        }
+                      >
+                        Pledge ({firstAlly.name})
+                      </button>
+                    )}
+                    {heir.status !== 'court' && (
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        style={{ fontSize: '0.62rem', padding: '3px 7px' }}
+                        onClick={() => dispatch({ type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'recall_court' })}
+                      >
+                        Recall
+                      </button>
+                    )}
+                  </div>
                 )}
               </article>
             );

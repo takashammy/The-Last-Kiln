@@ -232,7 +232,10 @@ export function computeTurnForecast(state: GameState): TurnForecast {
       ? activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11)
       : 0;
   const envoyBonus = state.districts?.envoy_hall?.status === 'fortified' ? 12 : 0;
-  delta.silver += tariffIncome + envoyBonus;
+  const heirTradeBonus = (state.courtIntrigue?.heirs ?? []).filter(
+    (h) => h.status === 'court' && h.auraKind === 'trade',
+  ).length * 6;
+  delta.silver += tariffIncome + envoyBonus + heirTradeBonus;
 
   // 2. Harvest season grain yield
   if (state.season === 'harvest') {
@@ -383,13 +386,17 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   )
     ? 8
     : 0;
+  const heirWallBonus = (state.courtIntrigue?.heirs ?? []).filter(
+    (h) => h.status === 'leading_wall',
+  ).length * 9;
   const homeDefensePower = Math.round(
     ((galleysHome * 12 + chariotsHome * 15 + Math.max(0, projected.bronze) * 0.45) * combatMult +
       federateBonus +
       marshalBonus +
       ambushBonus +
       harborTrapBonus +
-      scoutBonus) *
+      scoutBonus +
+      heirWallBonus) *
       wallFactor *
       egyptBonus,
   );

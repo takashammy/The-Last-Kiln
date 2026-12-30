@@ -6,6 +6,7 @@ import {
 } from './data/crisesAndChronicles.js';
 import { PALACE_DECREES } from './data/decrees.js';
 import { DISPATCH_TEMPLATES, type DispatchTemplate } from './data/dispatches.js';
+import { createInitialHeirs, THRONE_ROOM_CLASHES } from './data/royalHousehold.js';
 import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
 import { buildAlternateMythQuotes, buildEpilogueReport } from './epilogue.js';
 import {
@@ -347,6 +348,14 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       forgeriesExposed: 0,
       royalMarriageNode: null,
       lastEnvoyLog: null,
+    },
+    courtIntrigue: {
+      activeClash: null,
+      lastClashTurn: 0,
+      ministerEvidence: {},
+      heirs: createInitialHeirs(kingdomId),
+      scribeFocusLens: 'ledger',
+      witnessPairs: [],
     },
 
     activeDispatches: [],
@@ -965,7 +974,11 @@ function advanceSeasonAndDominoes(state: GameState): void {
       ? activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11)
       : 0;
   const envoyBonus = state.districts?.envoy_hall?.status === 'fortified' ? 12 : 0;
-  state.stockpile.silver += tariffIncome + envoyBonus;
+  const heirTradeBonus =
+    (state.courtIntrigue?.heirs ?? []).filter(
+      (h) => h.status === 'court' && h.auraKind === 'trade',
+    ).length * 6;
+  state.stockpile.silver += tariffIncome + envoyBonus + heirTradeBonus;
 
   if (state.season === 'harvest') {
     const drought = getDroughtSeverity(state);
@@ -1270,6 +1283,47 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.diplomacy.whisperHeat = Math.max(0, state.diplomacy.whisperHeat - 8);
     state.diplomacy.counterOfferUsedDispatchIds = [];
   }
+  if (state.courtIntrigue) {
+    // Passive royal heir court auras
+    for (const heir of state.courtIntrigue.heirs) {
+      if (heir.status === 'court') {
+        if (heir.auraKind === 'mandate') {
+          state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
+        } else if (heir.auraKind === 'literacy') {
+          applyPillarStabilityDelta(state, 'literacy', 3);
+        }
+      } else if (
+        heir.status === 'marriage_pledge' &&
+        heir.deployedNode &&
+        state.nodes[heir.deployedNode]?.status === 'fallen'
+      ) {
+        heir.status = 'captured';
+        state.legitimacy = clamp(state.legitimacy - 10, 0, 100);
+        state.turnEventsLog.push(
+          `TRAGEDY: ${heir.name} was captured when ${state.nodes[heir.deployedNode].name} fell!`,
+        );
+      }
+    }
+    // Spawn a Throne Room Clash every 3 seasons starting Turn 3
+    if (
+      !state.courtIntrigue.activeClash &&
+      state.turn >= 3 &&
+      state.turn - state.courtIntrigue.lastClashTurn >= 3
+    ) {
+      const [clashSeed, nextClashPrng] = pick(state.prng, THRONE_ROOM_CLASHES);
+      state.prng = nextClashPrng;
+      const mA = state.ministers[clashSeed.ministerA];
+      const mB = state.ministers[clashSeed.ministerB];
+      if (mA.status !== 'exiled' && mB.status !== 'exiled') {
+        state.courtIntrigue.activeClash = {
+          ...clashSeed,
+          compromiseCostSilver: 30,
+        };
+        state.courtIntrigue.lastClashTurn = state.turn;
+      }
+    }
+    state.courtIntrigue.witnessPairs = [];
+  }
   if (state.warTable) {
     state.warTable.scoutSkiffsUsedThisTurn = 0;
     state.warTable.reroutedConvoysThisTurn = false;
@@ -1337,6 +1391,21 @@ function advanceSeasonAndDominoes(state: GameState): void {
     scribeFunding: state.allocations.scribeFunding,
   };
   state.activeDispatches = generateDispatchesForTurn(state);
+  if (state.courtIntrigue && state.pillars.literacy.tier <= 2 && state.activeDispatches.length > 0) {
+    const firstDisp = state.activeDispatches[0]!;
+    const [rumorA, p1] = pick(state.prng, CONFLICTING_WITNESS_RUMORS);
+    state.prng = p1;
+    const [rumorB, p2] = pick(state.prng, CONFLICTING_WITNESS_RUMORS);
+    state.prng = p2;
+    const [realSide, p3] = pick(state.prng, ['a', 'b'] as const);
+    state.prng = p3;
+    state.courtIntrigue.witnessPairs.push({
+      dispatchId: firstDisp.id,
+      witnessA: { name: 'Panicked Fisherman', claim: rumorA, voucher: 'admiral' },
+      witnessB: { name: 'Harbor Captain', claim: rumorB, voucher: 'marshal' },
+      realSide,
+    });
+  }
 
   // Keep turn log concise (preserve latest season transition note + forecast hint)
   if (forecast.warnings.length > 0 && state.turnEventsLog.length > 10) {
@@ -2141,6 +2210,50 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       crisis.resolvedStanceId = stance.id;
       const forecast = computeTurnForecast(state);
 
+      if (stance.id.startsWith('act2_')) {
+        if (stance.id === 'act2_pursue_salvage') {
+          if (crisis.act1BrokeThrough) {
+            state.citadelIntegrity = clamp(state.citadelIntegrity - 8, 0, 100);
+            state.stockpile.bronze += 10;
+            crisis.outcomeText = 'Burned the landing skiffs (-8 Walls, +10 Bronze salvaged).';
+          } else {
+            state.stockpile.bronze += 14;
+            state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+            crisis.outcomeText = 'Claimed wrecks and bronze oars (+14 Bronze, +6 Mandate).';
+          }
+        } else if (stance.id === 'act2_brace_inner') {
+          state.citadelIntegrity = clamp(state.citadelIntegrity + 6, 0, 100);
+          applyPillarStabilityDelta(state, 'literacy', 5);
+          crisis.outcomeText = 'Sealed the inner citadel gate (+6 Walls, +5 Literacy).';
+        } else if (stance.id === 'act2_rebuild_cistern') {
+          state.citadelIntegrity = clamp(state.citadelIntegrity + 6, 0, 100);
+          state.legitimacy = clamp(state.legitimacy + 4, 0, 100);
+          crisis.outcomeText = 'Patched cracked royal cisterns (+6 Walls, +4 Mandate).';
+        } else if (stance.id === 'act2_dig_tablets') {
+          applyPillarStabilityDelta(state, 'literacy', 10);
+          state.stockpile.silver += 15;
+          crisis.outcomeText = 'Recovered buried clay ledgers (+10 Literacy, +15 Silver).';
+        } else if (stance.id === 'act2_purge_ring') {
+          state.stockpile.silver += 25;
+          state.legitimacy = clamp(state.legitimacy - 6, 0, 100);
+          crisis.outcomeText = 'Seized conspirators’ silver chests (+25 Silver, -6 Mandate).';
+        } else if (stance.id === 'act2_royal_oath') {
+          state.legitimacy = clamp(state.legitimacy + 8, 0, 100);
+          for (const m of Object.values(state.ministers)) {
+            if (m.status !== 'exiled') {
+              m.loyalty = clamp(m.loyalty + 8, 0, 100);
+              m.status = getMinisterStatusFromLoyalty(m.loyalty);
+            }
+          }
+          crisis.outcomeText = 'Court swore a fresh oath of loyalty (+8 Mandate, +8 Loyalty).';
+        }
+        if (crisis.outcomeText) {
+          state.turnEventsLog.push(`ACT II RESOLVED: ${crisis.outcomeText}`);
+          recordTablet(state, `Act II — ${crisis.title}`, crisis.outcomeText, 'crisis');
+        }
+        return state;
+      }
+
       if (crisis.kind === 'sea_peoples_raid') {
         const citadelBefore = state.citadelIntegrity;
         const group = crisis.group ?? 'sherden';
@@ -2325,6 +2438,197 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         recordTablet(state, crisis.title, crisis.outcomeText, 'crisis');
       }
 
+      // Two-Act progression for major crises (Sea Peoples, Earthquake, Palace Conspiracy)
+      const isMajor =
+        crisis.kind === 'sea_peoples_raid' ||
+        crisis.kind === 'earthquake' ||
+        crisis.kind === 'palace_conspiracy';
+      if (isMajor && crisis.act !== 2 && !stance.id.startsWith('act2_')) {
+        const brokeThrough = state.citadelIntegrity < 50 || state.legitimacy < 40;
+        crisis.act = 2;
+        crisis.act1ChoiceLabel = stance.label;
+        crisis.act1BrokeThrough = brokeThrough;
+        crisis.resolvedStanceId = undefined;
+        crisis.stances =
+          crisis.kind === 'sea_peoples_raid'
+            ? [
+                {
+                  id: 'act2_pursue_salvage',
+                  label: brokeThrough ? 'Sally to Burn Landing Boats' : 'Pursuit & Harbor Salvage',
+                  available: true,
+                  riskLabel: 'Moderate Risk',
+                  summary: brokeThrough
+                    ? 'Counter-strike the beachhead (-8 Walls, +10 Bronze salvaged).'
+                    : 'Claim wrecks and prisoner oars (+14 Bronze, +6 Mandate).',
+                },
+                {
+                  id: 'act2_brace_inner',
+                  label: 'Seal Inner Citadel Gate',
+                  available: true,
+                  riskLabel: 'Low Risk',
+                  summary: 'Protect inner archive and stabilize walls (+6 Walls, +5 Literacy).',
+                },
+              ]
+            : crisis.kind === 'earthquake'
+              ? [
+                  {
+                    id: 'act2_rebuild_cistern',
+                    label: 'Patch Cracked Cisterns',
+                    available: true,
+                    riskLabel: 'Low Risk',
+                    summary: 'Secure water for summer (+6 Walls, +4 Mandate).',
+                  },
+                  {
+                    id: 'act2_dig_tablets',
+                    label: 'Excavate Buried Archive Room',
+                    available: true,
+                    riskLabel: 'Moderate Risk',
+                    summary: 'Save clay ledgers from rubble (+10 Literacy, +4 Scribes? no, +15 Silver).',
+                  },
+                ]
+              : [
+                  {
+                    id: 'act2_purge_ring',
+                    label: 'Sweep the Inner Courtyard',
+                    available: true,
+                    riskLabel: 'High Risk',
+                    summary: 'Seize conspirators’ silver (+25 Silver, -6 Mandate).',
+                  },
+                  {
+                    id: 'act2_royal_oath',
+                    label: 'Demand Public Oath of Loyalty',
+                    available: true,
+                    riskLabel: 'Low Risk',
+                    summary: 'Steady the royal household (+8 Mandate, +8 minister loyalty).',
+                  },
+                ];
+      }
+
+      return state;
+    }
+
+    case 'RESOLVE_COURT_CLASH': {
+      if (!state.courtIntrigue?.activeClash) return prevState;
+      const clash = state.courtIntrigue.activeClash;
+      const mA = state.ministers[clash.ministerA];
+      const mB = state.ministers[clash.ministerB];
+      if (action.choice === 'back_a') {
+        mA.loyalty = clamp(mA.loyalty + 14, 0, 100);
+        mB.loyalty = clamp(mB.loyalty - 16, 0, 100);
+        mA.status = getMinisterStatusFromLoyalty(mA.loyalty);
+        mB.status = getMinisterStatusFromLoyalty(mB.loyalty);
+        state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
+        if (clash.id === 'clash_timber_fleet_vs_forge') state.citadelIntegrity = clamp(state.citadelIntegrity + 6, 0, 100);
+        else if (clash.id === 'clash_iron_monopoly') state.ironPips = clamp(state.ironPips + 1, 0, 12);
+        else applyPillarStabilityDelta(state, mA.pillarId, 6);
+        state.turnEventsLog.push(`Throne Room Clash: Sided with ${mA.name} over ${mB.name}.`);
+      } else if (action.choice === 'back_b') {
+        mB.loyalty = clamp(mB.loyalty + 14, 0, 100);
+        mA.loyalty = clamp(mA.loyalty - 16, 0, 100);
+        mA.status = getMinisterStatusFromLoyalty(mA.loyalty);
+        mB.status = getMinisterStatusFromLoyalty(mB.loyalty);
+        state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
+        if (clash.id === 'clash_timber_fleet_vs_forge') state.ironPips = clamp(state.ironPips + 1, 0, 12);
+        else state.citadelIntegrity = clamp(state.citadelIntegrity + 5, 0, 100);
+        state.turnEventsLog.push(`Throne Room Clash: Sided with ${mB.name} over ${mA.name}.`);
+      } else {
+        const freeDip = state.pillars.diplomacy.tier >= 4;
+        if (!freeDip && state.stockpile.silver < clash.compromiseCostSilver) return prevState;
+        if (!freeDip) state.stockpile.silver -= clash.compromiseCostSilver;
+        mA.loyalty = clamp(mA.loyalty + 8, 0, 100);
+        mB.loyalty = clamp(mB.loyalty + 8, 0, 100);
+        mA.status = getMinisterStatusFromLoyalty(mA.loyalty);
+        mB.status = getMinisterStatusFromLoyalty(mB.loyalty);
+        state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+        state.turnEventsLog.push(`Throne Room Clash: Forged a compromise between ${mA.name} and ${mB.name}.`);
+      }
+      recordTablet(
+        state,
+        `Court Ruling: ${clash.title}`,
+        `Before the assembled elders, the crown chose ${action.choice === 'compromise' ? 'a costly compromise' : action.choice === 'back_a' ? mA.name : mB.name}.`,
+        'dispatch',
+      );
+      state.courtIntrigue.activeClash = null;
+      return state;
+    }
+
+    case 'INVESTIGATE_MINISTER': {
+      const m = state.ministers[action.ministerId];
+      if (!m || m.status === 'exiled') return prevState;
+      const ev = state.courtIntrigue.ministerEvidence[action.ministerId] ?? 'none';
+      if (action.method === 'watch_scribe') {
+        state.courtIntrigue.ministerEvidence[action.ministerId] = ev === 'intercepted' ? 'intercepted' : 'watched';
+        state.turnEventsLog.push(`Assigned a watchful scribe to trail ${m.name}.`);
+      } else if (action.method === 'intercept_note') {
+        if (state.stockpile.silver < 25) return prevState;
+        state.stockpile.silver -= 25;
+        state.courtIntrigue.ministerEvidence[action.ministerId] = 'intercepted';
+        state.turnEventsLog.push(`Intercepted a coded clay note bearing ${m.name}’s seal (-25 Silver).`);
+      } else {
+        if (ev === 'intercepted') {
+          m.status = 'exiled';
+          m.loyalty = 0;
+          state.stockpile.silver += 40;
+          state.legitimacy = clamp(state.legitimacy + 12, 0, 100);
+          state.turnEventsLog.push(`Public trial convicted ${m.name} with written proof (+40 Silver, +12 Mandate)!`);
+          recordTablet(state, `Trial of ${m.name}`, `With intercepted clay proof laid bare, the traitor’s estate passed to the crown.`, 'crisis');
+        } else {
+          state.legitimacy = clamp(state.legitimacy - 14, 0, 100);
+          m.loyalty = clamp(m.loyalty - 20, 0, 100);
+          m.status = getMinisterStatusFromLoyalty(m.loyalty);
+          state.turnEventsLog.push(`Public trial of ${m.name} lacked proof — palace riot erupted (-14 Mandate)!`);
+        }
+        state.courtIntrigue.ministerEvidence[action.ministerId] = 'none';
+      }
+      return state;
+    }
+
+    case 'DEPLOY_ROYAL_HEIR': {
+      const heir = state.courtIntrigue.heirs.find((h) => h.id === action.heirId);
+      if (!heir || heir.status === 'captured') return prevState;
+      if (action.order === 'recall_court') {
+        heir.status = 'court';
+        heir.deployedNode = undefined;
+        state.turnEventsLog.push(`${heir.name} recalled to the Royal Court.`);
+      } else if (action.order === 'lead_wall') {
+        heir.status = 'leading_wall';
+        heir.deployedNode = undefined;
+        state.legitimacy = clamp(state.legitimacy + 4, 0, 100);
+        state.turnEventsLog.push(`${heir.name} took command of the outer ramparts (+9 Defense, +4 Mandate).`);
+      } else if (action.order === 'marriage_pledge' && action.targetNode) {
+        const node = state.nodes[action.targetNode];
+        if (!node || node.isPlayer || node.status === 'fallen') return prevState;
+        heir.status = 'marriage_pledge';
+        heir.deployedNode = node.id;
+        node.trust = clamp(node.trust + 18, 0, 100);
+        state.stockpile.grain += 35;
+        state.stockpile.copper += 10;
+        if (!state.narrativeFlags.includes('royal_marriage_pact')) {
+          state.narrativeFlags.push('royal_marriage_pact');
+        }
+        state.turnEventsLog.push(`${heir.name} pledged in marriage to ${node.name} (+18 Trust, +35 Grain, +10 Copper).`);
+      }
+      return state;
+    }
+
+    case 'SET_SCRIBE_FOCUS_LENS': {
+      state.courtIntrigue.scribeFocusLens = action.lens;
+      return state;
+    }
+
+    case 'CROSS_EXAMINE_WITNESS': {
+      const pair = state.courtIntrigue.witnessPairs.find((w) => w.dispatchId === action.dispatchId);
+      if (!pair || pair.resolved) return prevState;
+      pair.resolved = action.pick;
+      const pickedVoucher = action.pick === 'a' ? pair.witnessA.voucher : pair.witnessB.voucher;
+      if (action.pick === pair.realSide) {
+        state.legitimacy = clamp(state.legitimacy + 5, 0, 100);
+        state.ministers[pickedVoucher].loyalty = clamp(state.ministers[pickedVoucher].loyalty + 6, 0, 100);
+        state.turnEventsLog.push(`Cross-examination succeeded: trusted the true witness (+5 Mandate).`);
+      } else {
+        state.legitimacy = clamp(state.legitimacy - 5, 0, 100);
+        state.turnEventsLog.push(`Cross-examination misled the court: trusted a panicked rumor (-5 Mandate).`);
+      }
       return state;
     }
 

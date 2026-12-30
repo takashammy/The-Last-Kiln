@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { KINGDOMS } from '@last-kiln/sim';
 import type { SceneBackdropKey } from './assets/assetManifest';
 import { ArchiveDrawerDialog } from './components/ArchiveDrawerDialog';
+import { CourtClashModal } from './components/CourtClashModal';
 import { DismantleDialog } from './components/DismantleDialog';
 import { EpilogueView } from './components/EpilogueView';
 import { FirstTurnGuide } from './components/FirstTurnGuide';
@@ -138,6 +139,7 @@ export function App() {
         <DismantleDialog />
         <ArchiveDrawerDialog />
         <SettingsMenuDialog />
+        <CourtClashModal />
         <div className="decay-vignette" aria-hidden="true" />
         {kilnFlashing && <div className="kiln-flash-overlay" aria-hidden="true" />}
 

@@ -164,9 +164,19 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
     s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
   }
 
+  // Resolve any blocking Throne Room Clash
+  if (s.courtIntrigue?.activeClash) {
+    s = applyAction(s, {
+      type: 'RESOLVE_COURT_CLASH',
+      choice: s.stockpile.silver >= 35 ? 'compromise' : 'back_a',
+    });
+  }
+
   // Phase 4: Reckoning & Kiln
   if (s.phase === 'seasons_reckoning') {
-    if (s.activeCrisis && !s.activeCrisis.resolvedStanceId) {
+    let crisisGuard = 0;
+    while (s.activeCrisis && !s.activeCrisis.resolvedStanceId && crisisGuard < 3) {
+      crisisGuard += 1;
       let stance = s.activeCrisis.stances.find((st) => st.available)!;
       if (s.activeCrisis.kind === 'labor_strike') {
         const pay = s.activeCrisis.stances.find((st) => st.id === 'pay_grain_arrears' && st.available);
