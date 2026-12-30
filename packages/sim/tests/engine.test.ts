@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   applyAction,
   computeTurnForecast,
+  CONFLICTING_WITNESS_RUMORS,
   createInitialState,
   CRISIS_VARIANTS,
   DISPATCH_TEMPLATES,
   DROP2_STORY_CHAINS,
   DROP3_KINGDOM_DISPATCHES,
+  DROP4_COURT_CLASH_DISPATCHES,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
+  MINISTER_REACTIVE_BARKS,
   NEIGHBOR_STATUS_CHRONICLES,
   PALACE_DECREES,
   SCENARIO_REGISTRY,
@@ -625,6 +628,24 @@ describe('@last-kiln/sim deterministic headless engine', () => {
         (tpl) => tpl.kingdomOnly?.length === 1 && tpl.kingdomOnly[0] === k,
       );
       expect(drop3PerKingdom.length, `${k} Drop 3 dispatches`).toBe(10);
+    }
+  });
+
+  it('provides 60 reactive minister barks, 40+ conflicting witness rumors, and 20 throne-room clashes', () => {
+    expect(DROP4_COURT_CLASH_DISPATCHES.length).toBe(20);
+    expect(CONFLICTING_WITNESS_RUMORS.length).toBeGreaterThanOrEqual(40);
+    const uniqueRumors = new Set(CONFLICTING_WITNESS_RUMORS);
+    expect(uniqueRumors.size).toBe(CONFLICTING_WITNESS_RUMORS.length);
+
+    const ministers = ['archivist', 'admiral', 'foundryman', 'steward', 'marshal'] as const;
+    for (const m of ministers) {
+      const bank = MINISTER_REACTIVE_BARKS[m];
+      const total =
+        bank.loyal.length +
+        bank.disgruntled.length +
+        bank.plotting.length +
+        bank.lowResource.length;
+      expect(total, `${m} reactive barks`).toBeGreaterThanOrEqual(10);
     }
   });
 });

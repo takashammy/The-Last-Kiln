@@ -3,11 +3,12 @@ import { CHAIN_AND_KINGDOM_DISPATCHES } from './dispatchesChains.js';
 import { CORE_DISPATCHES, type DispatchTemplate } from './dispatchesCore.js';
 import { DROP2_STORY_CHAINS } from './dispatchesDrop2Chains.js';
 import { DROP3_KINGDOM_DISPATCHES } from './dispatchesDrop3Kingdoms.js';
+import { DROP4_COURT_CLASH_DISPATCHES } from './courtVoicesAndRumors.js';
 import { KINGDOM_DISPATCHES } from './dispatchesKingdoms.js';
 import { REBIRTH_AND_COURT_DISPATCHES } from './dispatchesRebirth.js';
 
 export type { DispatchTemplate };
-export { DROP2_STORY_CHAINS, DROP3_KINGDOM_DISPATCHES };
+export { DROP2_STORY_CHAINS, DROP3_KINGDOM_DISPATCHES, DROP4_COURT_CLASH_DISPATCHES };
 
 const NodeIdEnum = z.enum([
   'ugarit',
@@ -123,6 +124,7 @@ export const DISPATCH_TEMPLATES: DispatchTemplate[] = [
   ...CHAIN_AND_KINGDOM_DISPATCHES,
   ...DROP2_STORY_CHAINS,
   ...DROP3_KINGDOM_DISPATCHES,
+  ...DROP4_COURT_CLASH_DISPATCHES,
   ...KINGDOM_DISPATCHES,
   ...REBIRTH_AND_COURT_DISPATCHES,
 ].map((d) => DispatchTemplateSchema.parse(d));

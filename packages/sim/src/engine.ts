@@ -1,3 +1,4 @@
+import { CONFLICTING_WITNESS_RUMORS } from './data/courtVoicesAndRumors.js';
 import {
   getNeighborTransitionChronicle,
   pickCrisisVariant,
@@ -88,13 +89,6 @@ function cloneState(state: GameState): GameState {
   return JSON.parse(JSON.stringify(state)) as GameState;
 }
 
-const GENERIC_TIER1_RUMORS: readonly string[] = [
-  'Harbor porters swear the courier arrived half-drowned and spoke contradictory figures.',
-  'No clerk remains to verify the wax impression; two watchmen argue over its meaning.',
-  'Charcoal tally notches smeared in last night’s rain — exact quantities rest on oral gossip.',
-  'Refugees at the lower gate whisper the opposite of what this runner claims.',
-];
-
 function pickWeightedDispatch(
   state: GameState,
   items: readonly DispatchTemplate[],
@@ -177,8 +171,8 @@ function generateDispatchesForTurn(state: GameState): ClayDispatch[] {
     const literacyDelayPenalty = literacyTier <= 2 ? 1 : 0;
     const lag = tpl.senderNode === 'palace' ? 0 : tpl.transitLag + literacyDelayPenalty;
     let oralRumorNote = tpl.oralRumorNote;
-    if (!oralRumorNote && literacyTier === 1) {
-      const [rumor, nextP] = pick(state.prng, GENERIC_TIER1_RUMORS);
+    if (!oralRumorNote && literacyTier <= 2) {
+      const [rumor, nextP] = pick(state.prng, CONFLICTING_WITNESS_RUMORS);
       state.prng = nextP;
       oralRumorNote = rumor;
     }

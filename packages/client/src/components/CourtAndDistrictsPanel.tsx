@@ -1,5 +1,6 @@
 import {
   DISTRICT_FORTIFY_COST,
+  getMinisterReactiveBark,
   MINISTER_FAVOR_COST_SILVER,
   PILLAR_META,
   REBIRTH_PROJECTS,
@@ -262,6 +263,28 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     <strong>{m.traitName}:</strong> {m.traitDesc}
                   </div>
+                  {!isExiled && (
+                    <p
+                      style={{
+                        fontSize: '0.71rem',
+                        fontStyle: 'italic',
+                        color: 'var(--text-secondary)',
+                        marginBlockStart: '5px',
+                        lineHeight: 1.25,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      “{getMinisterReactiveBark(id, m.status, {
+                        turn: game.turn,
+                        stockpile: game.stockpile,
+                        citadelIntegrity: game.citadelIntegrity,
+                        ironStage: game.ironStage,
+                      })}”
+                    </p>
+                  )}
                 </div>
 
                 {!isExiled && (
