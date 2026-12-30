@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
+  buildAlternateMythQuotes,
   computeTurnForecast,
   CONFLICTING_WITNESS_RUMORS,
   createInitialState,
@@ -9,6 +10,8 @@ import {
   DROP2_STORY_CHAINS,
   DROP3_KINGDOM_DISPATCHES,
   DROP4_COURT_CLASH_DISPATCHES,
+  DROP5_REBIRTH_DISPATCHES,
+  EPILOGUE_STRATUM_CATALOG,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
@@ -647,5 +650,46 @@ describe('@last-kiln/sim deterministic headless engine', () => {
         bank.lowResource.length;
       expect(total, `${m} reactive barks`).toBeGreaterThanOrEqual(10);
     }
+  });
+
+  it('includes 20 Drop 5 Iron Rebirth dispatches, 45+ epilogue stratum notes, and alternate myth quotes', () => {
+    expect(DROP5_REBIRTH_DISPATCHES.length).toBe(20);
+    expect(DISPATCH_TEMPLATES.length).toBeGreaterThanOrEqual(240);
+    const rebirthCount = DISPATCH_TEMPLATES.filter((d) => d.eraOnly === 'iron_rebirth').length;
+    expect(rebirthCount).toBeGreaterThanOrEqual(44);
+
+    expect(EPILOGUE_STRATUM_CATALOG.length).toBeGreaterThanOrEqual(45);
+    const stratumIds = new Set(EPILOGUE_STRATUM_CATALOG.map((e) => e.id));
+    expect(stratumIds.size).toBe(EPILOGUE_STRATUM_CATALOG.length);
+
+    // Epilogue reacts to Drop 2 narrative flag and Drop 3 signature decree
+    const s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-DROP5-EPI' });
+    s.narrativeFlags.push('seed_vault_preserved');
+    s.enactedDecreeIds.push('ugarit_baal_storm_vow');
+    s.citadelIntegrity = 0;
+    s.phase = 'seasons_reckoning';
+    s.activeCrisis = null;
+
+    const ended = applyAction(s, { type: 'FIRE_KILN' });
+    const notes = ended.epilogue?.archaeologistNotes ?? [];
+    expect(notes.some((n) => n.includes('Seed-Vault'))).toBe(true);
+    expect(notes.some((n) => n.includes('Baal'))).toBe(true);
+
+    const quotes = buildAlternateMythQuotes({
+      turn: 12,
+      yearBce: 1189,
+      season: 'winter',
+      headline: 'Storm at the Outer Quay',
+      quote: 'We bolted the cedar gate and prayed the raiders turned north.',
+      literacyTierAtFiring: 3,
+      damaged: false,
+      category: 'dispatch',
+    });
+    expect(quotes.honest.length).toBeGreaterThan(10);
+    expect(quotes.censored.length).toBeGreaterThan(10);
+    expect(quotes.mythic.length).toBeGreaterThan(10);
+    expect(quotes.honest).not.toBe(quotes.censored);
+    expect(quotes.honest).not.toBe(quotes.mythic);
+    expect(quotes.censored).not.toBe(quotes.mythic);
   });
 });
