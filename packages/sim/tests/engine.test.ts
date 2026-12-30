@@ -5,6 +5,7 @@ import {
   createInitialState,
   CRISIS_VARIANTS,
   DISPATCH_TEMPLATES,
+  DROP2_STORY_CHAINS,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
@@ -588,5 +589,20 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     });
     expect(resolvedAbandon.stockpile.silver).toBe(120);
     expect(resolvedAbandon.legitimacy).toBe(45);
+  });
+
+  it('includes 40 linked Drop 2 story chain dispatches with valid flag producers', () => {
+    expect(DROP2_STORY_CHAINS.length).toBe(40);
+    const producedFlags = new Set<string>();
+    for (const d of DISPATCH_TEMPLATES) {
+      for (const c of d.choices) {
+        if (c.effect.setFlag) producedFlags.add(c.effect.setFlag);
+      }
+    }
+    for (const d of DROP2_STORY_CHAINS) {
+      for (const req of d.requiresFlags ?? []) {
+        expect(producedFlags.has(req), `Flag "${req}" required by ${d.id} has no producer`).toBe(true);
+      }
+    }
   });
 });
