@@ -45,6 +45,7 @@ const UI_VAR_MAP: ReadonlyArray<readonly [string, string]> = [
   ['--ui-panel-clay-large', 'panel_clay_tablet_large'],
   ['--ui-panel-decree-limestone', 'panel_decree_limestone'],
   ['--ui-panel-bronze-wide', 'panel_bronze_plaque_wide'],
+  ['--ui-intercept-wheel', 'intercept_wheel_plate'],
 ];
 
 /**

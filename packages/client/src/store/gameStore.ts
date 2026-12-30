@@ -33,6 +33,15 @@ function loadSavedState(): GameState | null {
       parsed.writingScript &&
       parsed.era
     ) {
+      if (!parsed.warTable) {
+        parsed.warTable = {
+          scoutSkiffsTotal: parsed.kingdomId === 'hattusa' ? 1 : 2,
+          scoutSkiffsUsedThisTurn: 0,
+          reroutedConvoysThisTurn: false,
+          harborChainTrapArmed: false,
+          refugeeCamp: null,
+        };
+      }
       return parsed;
     }
     return null;
@@ -61,6 +70,8 @@ export interface ClientStore {
   dismantleModalPillar: PillarId | null;
   archiveDrawerOpen: boolean;
   settingsMenuOpen: boolean;
+  activeMapToken: 'galley' | 'chariot' | 'scout' | 'barge' | null;
+  draggingMapToken: { kind: 'galley' | 'chariot' | 'scout' | 'barge'; x: number; y: number } | null;
 
   archivistClarity: boolean;
   lighting25D: boolean;
@@ -85,6 +96,10 @@ export interface ClientStore {
   openDismantleModal: (pillar: PillarId | null) => void;
   setArchiveDrawerOpen: (open: boolean) => void;
   setSettingsMenuOpen: (open: boolean) => void;
+  setActiveMapToken: (token: 'galley' | 'chariot' | 'scout' | 'barge' | null) => void;
+  setDraggingMapToken: (
+    drag: { kind: 'galley' | 'chariot' | 'scout' | 'barge'; x: number; y: number } | null,
+  ) => void;
   toggleArchivistClarity: () => void;
   toggleLighting25D: () => void;
   toggleMute: () => void;
@@ -106,6 +121,8 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   dismantleModalPillar: null,
   archiveDrawerOpen: false,
   settingsMenuOpen: false,
+  activeMapToken: null,
+  draggingMapToken: null,
 
   archivistClarity: false,
   lighting25D: true,
@@ -166,9 +183,30 @@ export const useGameStore = create<ClientStore>((set, get) => ({
         break;
       case 'SET_BRONZE_BATCHES':
       case 'SET_ROUTE_ORDER':
-      case 'SET_ROUTE_ESCORT':
       case 'TOGGLE_IRON_BLOOMERY':
         soundEngine.playBronzePing();
+        break;
+      case 'SET_ROUTE_ESCORT':
+        soundEngine.playTokenDrop();
+        announcement = 'Miniature escort positioned on the war table.';
+        break;
+      case 'SHADOW_RAIDER_WAVE':
+        soundEngine.playTokenDrop();
+        announcement = 'Scout skiff dispatched to shadow incoming raiders (+8 Defense).';
+        break;
+      case 'TOGGLE_CONVOYS_REROUTE':
+        soundEngine.playTokenDrop();
+        announcement = action.enabled
+          ? 'Merchant convoys rerouted along outer sea (-65% piracy, +1 season transit).'
+          : 'Merchant convoys restored to direct coastal lanes.';
+        break;
+      case 'ARM_HARBOR_CHAIN_TRAP':
+        soundEngine.playChainRattle();
+        announcement = 'Heavy bronze harbor chain trap drawn across the bay (+18 Defense).';
+        break;
+      case 'RESOLVE_REFUGEE_CAMP':
+        soundEngine.playTokenDrop();
+        announcement = 'Orders sent to the refugee camp outside the outer gate.';
         break;
       case 'ENACT_DECREE':
         soundEngine.playCylinderSeal();
@@ -242,6 +280,15 @@ export const useGameStore = create<ClientStore>((set, get) => ({
   setSettingsMenuOpen: (open) => {
     if (open) soundEngine.playPapyrusRustle();
     set({ settingsMenuOpen: open });
+  },
+
+  setActiveMapToken: (token) => {
+    if (token) soundEngine.playBronzePing();
+    set({ activeMapToken: token });
+  },
+
+  setDraggingMapToken: (drag) => {
+    set({ draggingMapToken: drag });
   },
 
   toggleArchivistClarity: () => {

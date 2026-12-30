@@ -366,6 +366,20 @@ export const EPILOGUE_STRATUM_CATALOG: readonly EpilogueStratumEntry[] = [
     render: () =>
       `Stolen Coastal Soundings: Ink-annotated reef charts preserved in the archive guided merchants safely through western Aegean straits.`,
   },
+  {
+    id: 'flag_harbor_chain_trap_sprung',
+    priority: 81,
+    predicate: (s) => s.narrativeFlags.includes('harbor_chain_trap_sprung'),
+    render: () =>
+      `Twisted Sea-Chain Links: Heavy bronze boom-chains dredged from the silted harbor mouth still carry splintered enemy cedar wedged inside their rings.`,
+  },
+  {
+    id: 'flag_refugee_camp_turned_away',
+    priority: 77,
+    predicate: (s) => s.narrativeFlags.includes('refugee_camp_turned_away'),
+    render: () =>
+      `Barred Outer Camp: Cold fire-rings and broken pottery just outside the outer ditch mark where displaced families traded their last bronze for water before marching on.`,
+  },
   // Districts, refugees, federates, ministers, Iron Rebirth & literacy
   {
     id: 'refugees_quarter',

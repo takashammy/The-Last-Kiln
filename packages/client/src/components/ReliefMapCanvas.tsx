@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  getDroughtSeverity,
   getEffectiveRoutePiracy,
   getRoutePartnerNode,
+  getSuggestedRouteOrders,
+  HARBOR_TRAP_BRONZE,
+  HARBOR_TRAP_TIMBER,
   isRouteUsableByPlayer,
   type MapNodeState,
   type NodeId,
@@ -10,9 +14,12 @@ import {
 } from '@last-kiln/sim';
 import {
   getCitySprite,
+  getFxSprite,
+  getUiSprite,
   getUnitSprite,
   hasDedicatedMapBackdrop,
 } from '../assets/assetManifest';
+import { soundEngine } from '../audio/soundscape';
 import {
   buildProjectedRoutePath,
   evalQuadBezier,
@@ -91,15 +98,23 @@ export function ReliefMapCanvas({
   cropMapOnly?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const game = useGameStore((s) => s.game);
   const selectedRouteId = useGameStore((s) => s.selectedRouteId);
   const highlightedNodes = useGameStore((s) => s.highlightedNodes);
   const archivistClarity = useGameStore((s) => s.archivistClarity);
   const setSelectedRoute = useGameStore((s) => s.setSelectedRoute);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const activeMapToken = useGameStore((s) => s.activeMapToken);
+  const draggingMapToken = useGameStore((s) => s.draggingMapToken);
+  const setActiveMapToken = useGameStore((s) => s.setActiveMapToken);
 
   const [hovered, setHovered] = useState<HoveredTarget>(null);
   const [motionPaused, setMotionPaused] = useState(false);
   const [tilted25D, setTilted25D] = useState(true);
+  const [interceptWaveId, setInterceptWaveId] = useState<string | null>(null);
+  const [campOpen, setCampOpen] = useState(false);
+  const [dropRipple, setDropRipple] = useState<{ id: number; x: number; y: number } | null>(null);
 
   const dedicatedMapBackdrop = hasDedicatedMapBackdrop();
   const isTilted = tilted25D;
@@ -108,15 +123,72 @@ export function ReliefMapCanvas({
   const viewW = fullTableMode ? TABLE_WIDTH : MAP_WIDTH;
   const viewH = fullTableMode ? TABLE_HEIGHT : MAP_HEIGHT;
   const tokenScale = fullTableMode ? 1.38 : 1;
+  const heldToken = draggingMapToken?.kind ?? activeMapToken;
 
   const slab = useMemo(() => getSlabTrapezoidCorners(false), []);
 
   const literacyTier = game.pillars.literacy.tier;
   const routes = Object.values(game.routes);
   const nodes = Object.values(game.nodes);
+  const droughtSeverity = getDroughtSeverity(game);
 
   const resolveNodePt = (node: MapNodeState) =>
     fullTableMode ? getTableNodePoint(node.id, node.x, node.y) : projectMapPoint(node.x, node.y, false);
+
+  const resolveRouteMid = (route: TradeRouteState) => {
+    const from = game.nodes[route.from];
+    const to = game.nodes[route.to];
+    const fromPt = resolveNodePt(from);
+    const toPt = resolveNodePt(to);
+    if (fullTableMode) {
+      const ctrl = getTableRouteControl(fromPt, toPt, route.kind);
+      const rawMid = evalQuadBezier(fromPt.x, fromPt.y, ctrl.x, ctrl.y, toPt.x, toPt.y, 0.5);
+      return { x: rawMid.x, y: rawMid.y, scale: (fromPt.scale + toPt.scale) * 0.5 };
+    }
+    const rawMid = evalQuadBezier(from.x, from.y, route.curveX, route.curveY, to.x, to.y, 0.5);
+    return { x: rawMid.x, y: rawMid.y, scale: 1 };
+  };
+
+  const triggerDropRipple = (x: number, y: number) => {
+    const id = Date.now();
+    setDropRipple({ id, x, y });
+    window.setTimeout(() => {
+      setDropRipple((curr) => (curr && curr.id === id ? null : curr));
+    }, 680);
+  };
+
+  const applyTokenToRoute = (kind: 'galley' | 'chariot' | 'scout' | 'barge', route: TradeRouteState) => {
+    if (!isRouteUsableByPlayer(game, route)) return false;
+    const mid = resolveRouteMid(route);
+    if (kind === 'galley' && route.kind === 'sea') {
+      dispatch({ type: 'SET_ROUTE_ESCORT', routeId: route.id, count: route.escortAssigned + 1 });
+      setSelectedRoute(route.id);
+      triggerDropRipple(mid.x, mid.y);
+      setActiveMapToken(null);
+      return true;
+    }
+    if (kind === 'chariot' && route.kind === 'land') {
+      dispatch({ type: 'SET_ROUTE_ESCORT', routeId: route.id, count: route.escortAssigned + 1 });
+      setSelectedRoute(route.id);
+      triggerDropRipple(mid.x, mid.y);
+      setActiveMapToken(null);
+      return true;
+    }
+    if (kind === 'barge') {
+      const suggested = getSuggestedRouteOrders(game, route);
+      const primary = suggested.find((o) => o.mode === 'import') ?? suggested[0];
+      if (primary) {
+        dispatch({ type: 'SET_ROUTE_ORDER', routeId: route.id, order: primary });
+      } else {
+        soundEngine.playTokenDrop();
+      }
+      setSelectedRoute(route.id);
+      triggerDropRipple(mid.x, mid.y);
+      setActiveMapToken(null);
+      return true;
+    }
+    return false;
+  };
 
   // Determine directly adjacent nodes for Tier 2/1 fog-of-war visibility
   const adjacentNodeIds = useMemo(() => {
@@ -128,15 +200,84 @@ export function ReliefMapCanvas({
     return set;
   }, [game.homeNode, game.routes]);
 
-  // Escape dismisses hovered/focused inspection tooltip cleanly (WCAG 1.4.13)
+  // Escape dismisses hovered tooltip, intercept wheel, refugee card, or armed token cleanly
   useEffect(() => {
-    if (!hovered) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHovered(null);
+      if (e.key === 'Escape') {
+        setHovered(null);
+        setInterceptWaveId(null);
+        setCampOpen(false);
+        setActiveMapToken(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hovered]);
+  }, [setActiveMapToken]);
+
+  // Handle pointer drag-and-drop releases onto SVG routes or raider fleets
+  useEffect(() => {
+    if (!interactive) return;
+    const onTokenDrop = (e: Event) => {
+      const { kind, clientX, clientY } = (e as CustomEvent<{
+        kind: 'galley' | 'chariot' | 'scout' | 'barge';
+        clientX: number;
+        clientY: number;
+      }>).detail;
+      const svg = svgRef.current;
+      if (!svg) return;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const local = pt.matrixTransform(ctm.inverse());
+
+      if (kind === 'scout') {
+        let bestWave: { id: string; x: number; y: number; dist: number } | null = null;
+        game.seaPeoplesWaves.forEach((wave, idx) => {
+          if (wave.scouted) return;
+          const target = game.nodes[wave.targetNode];
+          const turnsAway = Math.max(0, wave.arrivesOnTurn - game.turn);
+          const wp = fullTableMode
+            ? getTableRaiderPoint(wave.targetNode, turnsAway, idx)
+            : projectMapPoint(
+                Math.max(95, Math.min(395, target.x - 245 - idx * 55)),
+                Math.min(435, Math.max(255, target.y + 92 + idx * 32)),
+                false,
+              );
+          const dist = Math.hypot(local.x - wp.x, local.y - wp.y);
+          if (dist < 110 && (!bestWave || dist < bestWave.dist)) {
+            bestWave = { id: wave.id, x: wp.x, y: wp.y, dist };
+          }
+        });
+        if (bestWave) {
+          const hit = bestWave as { id: string; x: number; y: number; dist: number };
+          dispatch({ type: 'SHADOW_RAIDER_WAVE', waveId: hit.id });
+          triggerDropRipple(hit.x, hit.y);
+          setActiveMapToken(null);
+        }
+        return;
+      }
+
+      let bestRoute: { route: TradeRouteState; dist: number } | null = null;
+      for (const route of Object.values(game.routes)) {
+        if (!isRouteUsableByPlayer(game, route)) continue;
+        if (kind === 'galley' && route.kind !== 'sea') continue;
+        if (kind === 'chariot' && route.kind !== 'land') continue;
+        const mid = resolveRouteMid(route);
+        const dist = Math.hypot(local.x - mid.x, local.y - mid.y);
+        if (dist < 115 && (!bestRoute || dist < bestRoute.dist)) {
+          bestRoute = { route, dist };
+        }
+      }
+      if (bestRoute) {
+        applyTokenToRoute(kind, bestRoute.route);
+      }
+    };
+
+    window.addEventListener('kiln-token-drop', onTokenDrop);
+    return () => window.removeEventListener('kiln-token-drop', onTokenDrop);
+  });
 
   // Lightweight Canvas 2D drifting ash embers + projected burning-city smoke halos
   useEffect(() => {
@@ -237,6 +378,30 @@ export function ReliefMapCanvas({
     hovered?.kind === 'route' ? game.routes[hovered.id] : null;
   const showFog = literacyTier <= 2 && !archivistClarity;
   const compassSprite = getUnitSprite('compass_rose');
+  const droughtCracksSprite = getFxSprite('scar_drought_cracks');
+  const brokenRoadSprite = getFxSprite('scar_broken_road');
+  const ashFlakesSprite = getFxSprite('fx_ash_flakes');
+  const harborChainSprite = getUnitSprite('harbor_chain_boom');
+  const refugeeCampSprite = getUnitSprite('refugee_camp_token');
+  const wheelPlateSprite = getUiSprite('intercept_wheel_plate');
+  const homeNode = game.nodes[game.homeNode];
+  const homePt = resolveNodePt(homeNode);
+  const droughtNode =
+    game.seedProfile.droughtEpicenter === 'anatolia' ? game.nodes.hattusa : game.nodes.ugarit;
+  const droughtPt = resolveNodePt(droughtNode);
+  const activeCamp = game.warTable?.refugeeCamp ?? null;
+  const scoutSkiffsLeft = Math.max(
+    0,
+    (game.warTable?.scoutSkiffsTotal ?? 2) - (game.warTable?.scoutSkiffsUsedThisTurn ?? 0),
+  );
+  const canArmTrap =
+    !game.warTable?.harborChainTrapArmed &&
+    game.pillars.maritime.tier >= 2 &&
+    game.stockpile.bronze >= HARBOR_TRAP_BRONZE &&
+    game.stockpile.timber >= HARBOR_TRAP_TIMBER;
+  const activeInterceptWave = interceptWaveId
+    ? game.seaPeoplesWaves.find((w) => w.id === interceptWaveId) ?? null
+    : null;
 
   const svgViewBox =
     cropMapOnly && fullTableMode ? '220 175 1160 650' : `0 0 ${viewW} ${viewH}`;
@@ -250,6 +415,7 @@ export function ReliefMapCanvas({
       data-crop-only={cropMapOnly ? 'true' : 'false'}
     >
       <svg
+        ref={svgRef}
         className={isFullScreenTable ? 'relief-map-fullscreen-svg' : 'relief-map-svg'}
         viewBox={svgViewBox}
         preserveAspectRatio="xMidYMid slice"
@@ -330,6 +496,19 @@ export function ReliefMapCanvas({
           </>
         )}
 
+        {/* Living Board Scar: Sun-Baked Drought Cracks Over Epicenter */}
+        {droughtCracksSprite && droughtSeverity >= 0.32 && (
+          <image
+            href={droughtCracksSprite}
+            x={droughtPt.x - 190 * tokenScale}
+            y={droughtPt.y - 140 * tokenScale}
+            width={380 * tokenScale}
+            height={300 * tokenScale}
+            opacity={Math.min(0.72, 0.32 + (droughtSeverity - 0.32) * 0.9)}
+            style={{ pointerEvents: 'none', mixBlendMode: 'multiply' }}
+          />
+        )}
+
         {/* Inlaid Metallic Trade Artery Threads */}
         {routes.map((route) => {
           const from = game.nodes[route.from];
@@ -341,6 +520,11 @@ export function ReliefMapCanvas({
           const isHovered = hovered?.kind === 'route' && hovered.id === route.id;
           const isSnapped = route.status === 'snapped';
           const hasOrder = Boolean(route.order);
+          const isValidDrop =
+            usable &&
+            ((heldToken === 'galley' && route.kind === 'sea') ||
+              (heldToken === 'chariot' && route.kind === 'land') ||
+              heldToken === 'barge');
           const color = isSnapped
             ? '#3E6B62'
             : ROUTE_COLORS[route.primaryResource] ?? '#C79948';
@@ -381,8 +565,8 @@ export function ReliefMapCanvas({
               <path
                 d={d}
                 fill="none"
-                stroke={color}
-                strokeWidth={(isSelected || isHovered ? 4.4 : 2.8) * strokeScale}
+                stroke={isValidDrop ? '#F4C15D' : color}
+                strokeWidth={(isSelected || isHovered || isValidDrop ? 4.4 : 2.8) * strokeScale}
                 strokeDasharray={isSnapped ? '7 7' : route.kind === 'sea' ? 'none' : '11 5'}
                 opacity={isSnapped ? 0.55 : usable ? 0.96 : 0.65}
               />
@@ -397,6 +581,18 @@ export function ReliefMapCanvas({
                 />
               )}
 
+              {/* Living Board Scar: Broken Caravan Bridge on Snapped Overland Routes */}
+              {isSnapped && route.kind === 'land' && brokenRoadSprite && (
+                <image
+                  href={brokenRoadSprite}
+                  x={midPt.x - 28 * midPt.scale * tokenScale}
+                  y={midPt.y - 28 * midPt.scale * tokenScale}
+                  width={56 * midPt.scale * tokenScale}
+                  height={56 * midPt.scale * tokenScale}
+                  style={{ pointerEvents: 'none' }}
+                />
+              )}
+
               {interactive && usable && (
                 <g
                   transform={`translate(${midPt.x}, ${midPt.y}) scale(${midPt.scale * (fullTableMode ? 1.32 : 1)})`}
@@ -408,15 +604,32 @@ export function ReliefMapCanvas({
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered({ kind: 'route', id: route.id })}
                   onBlur={() => setHovered(null)}
-                  onClick={() => setSelectedRoute(route.id)}
+                  onClick={() => {
+                    if (activeMapToken && applyTokenToRoute(activeMapToken, route)) return;
+                    setSelectedRoute(route.id);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') setSelectedRoute(route.id);
+                    if (e.key === 'Enter') {
+                      if (activeMapToken && applyTokenToRoute(activeMapToken, route)) return;
+                      setSelectedRoute(route.id);
+                    }
                     if (e.key === ' ') e.preventDefault();
                   }}
                   onKeyUp={(e) => {
-                    if (e.key === ' ') setSelectedRoute(route.id);
+                    if (e.key === ' ') {
+                      if (activeMapToken && applyTokenToRoute(activeMapToken, route)) return;
+                      setSelectedRoute(route.id);
+                    }
                   }}
                 >
+                  {isValidDrop && (
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="34"
+                      className="map-drop-target-ring"
+                    />
+                  )}
                   <rect
                     x="-28"
                     y="-12"
@@ -424,8 +637,8 @@ export function ReliefMapCanvas({
                     height="24"
                     rx="3"
                     fill={isSelected ? '#261B12' : hasOrder ? '#B54A28' : '#F3EDE0'}
-                    stroke={isSelected || isHovered ? '#E7D1A0' : '#A6772E'}
-                    strokeWidth={isHovered ? 2 : 1.4}
+                    stroke={isSelected || isHovered || isValidDrop ? '#F4C15D' : '#A6772E'}
+                    strokeWidth={isHovered || isValidDrop ? 2.2 : 1.4}
                   />
                   <text
                     x="0"
@@ -502,7 +715,7 @@ export function ReliefMapCanvas({
           );
         })}
 
-        {/* Incoming Sea Peoples Wave Markers */}
+        {/* Incoming Sea Peoples Wave Markers — Clickable for Tactical Intercept Wheel */}
         {game.seaPeoplesWaves.map((wave, idx) => {
           const target = game.nodes[wave.targetNode];
           const turnsAway = Math.max(0, wave.arrivesOnTurn - game.turn);
@@ -516,19 +729,57 @@ export function ReliefMapCanvas({
               );
           const raiderSprite = getUnitSprite(`raider_${wave.group}`);
           const s = wPt.scale * tokenScale;
+          const isScoutDrop = heldToken === 'scout' && !wave.scouted;
+          const isSelectedWave = interceptWaveId === wave.id;
+
+          const handleWaveClick = () => {
+            if (!interactive) return;
+            if (activeMapToken === 'scout' && !wave.scouted && scoutSkiffsLeft > 0) {
+              dispatch({ type: 'SHADOW_RAIDER_WAVE', waveId: wave.id });
+              triggerDropRipple(wPt.x, wPt.y);
+              setActiveMapToken(null);
+              return;
+            }
+            soundEngine.playBronzePing();
+            setCampOpen(false);
+            setInterceptWaveId((curr) => (curr === wave.id ? null : wave.id));
+          };
 
           return (
-            <g key={wave.id} transform={`translate(${wPt.x}, ${wPt.y})`}>
+            <g
+              key={wave.id}
+              transform={`translate(${wPt.x}, ${wPt.y})`}
+              role={interactive ? 'button' : undefined}
+              tabIndex={interactive ? 0 : undefined}
+              aria-label={`Approaching ${wave.group} raiders, arriving in ${turnsAway === 0 ? 'this season' : `${turnsAway} turns`}. ${wave.scouted ? `Scouted strength ${wave.strength}.` : 'Click to open intercept wheel.'}`}
+              style={{ cursor: interactive ? 'pointer' : 'default', pointerEvents: 'auto' }}
+              onClick={handleWaveClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleWaveClick();
+                }
+              }}
+            >
               <line
                 x1="0"
                 y1="0"
                 x2={tPt.x - wPt.x}
                 y2={tPt.y - wPt.y}
-                stroke="#D9683A"
+                stroke={wave.scouted ? '#E8C15A' : '#D9683A'}
                 strokeWidth={fullTableMode ? 2.4 : 1.6}
                 strokeDasharray="6 6"
                 opacity="0.86"
+                style={{ pointerEvents: 'none' }}
               />
+              {(isScoutDrop || isSelectedWave) && (
+                <circle
+                  cx="0"
+                  cy={-4 * s}
+                  r={38 * s}
+                  className="map-drop-target-ring"
+                />
+              )}
               <ellipse cx="3" cy={10 * s} rx={16 * s} ry={7 * s} fill="rgba(15, 10, 8, 0.52)" />
               {raiderSprite ? (
                 <image
@@ -560,19 +811,30 @@ export function ReliefMapCanvas({
                 </>
               )}
               <g transform={`scale(${fullTableMode ? 1.25 : 1})`}>
-                <rect x="-52" y="16" width="104" height="18" rx="2" fill="rgba(27,23,20,0.92)" stroke="rgba(232,146,56,0.5)" strokeWidth="1" />
+                <rect
+                  x={wave.scouted ? -66 : -54}
+                  y="16"
+                  width={wave.scouted ? 132 : 108}
+                  height="19"
+                  rx="2"
+                  fill="rgba(27,23,20,0.92)"
+                  stroke={wave.scouted ? '#E8C15A' : 'rgba(232,146,56,0.62)'}
+                  strokeWidth={wave.scouted ? '1.5' : '1'}
+                />
                 <text
                   x="0"
-                  y="28"
+                  y="29"
                   textAnchor="middle"
-                  fill="#E89238"
+                  fill={wave.scouted ? '#F4D582' : '#E89238'}
                   fontSize="8.8"
                   fontFamily="IBM Plex Mono, monospace"
                   fontWeight="600"
                 >
-                  {literacyTier === 1 && !archivistClarity
-                    ? `${wave.group.toUpperCase()} (NEAR)`
-                    : `${wave.group.toUpperCase()} (${turnsAway === 0 ? 'NOW' : `T+${turnsAway}`})`}
+                  {wave.scouted
+                    ? `${wave.group.toUpperCase()} • STR ${wave.strength} (${turnsAway === 0 ? 'NOW' : `T+${turnsAway}`})`
+                    : literacyTier === 1 && !archivistClarity
+                      ? `${wave.group.toUpperCase()} (NEAR)`
+                      : `${wave.group.toUpperCase()} (${turnsAway === 0 ? 'NOW' : `T+${turnsAway}`})`}
                 </text>
               </g>
             </g>
@@ -713,6 +975,86 @@ export function ReliefMapCanvas({
             </g>
           );
         })}
+
+        {/* Ash Flake Overlay on Fallen Capitals */}
+        {ashFlakesSprite &&
+          nodes
+            .filter((n) => n.status === 'fallen')
+            .map((n) => {
+              const p = resolveNodePt(n);
+              return (
+                <image
+                  key={`ash-${n.id}`}
+                  href={ashFlakesSprite}
+                  x={p.x - 42 * p.scale * tokenScale}
+                  y={p.y - 54 * p.scale * tokenScale}
+                  width={84 * p.scale * tokenScale}
+                  height={84 * p.scale * tokenScale}
+                  opacity="0.72"
+                  style={{ pointerEvents: 'none' }}
+                />
+              );
+            })}
+
+        {/* Armed Harbor Chain Boom Token Across Home Capital Bay */}
+        {game.warTable?.harborChainTrapArmed && harborChainSprite && (
+          <g
+            transform={`translate(${homePt.x - 44 * homePt.scale * tokenScale}, ${homePt.y + 30 * homePt.scale * tokenScale}) scale(${homePt.scale * tokenScale})`}
+            style={{ pointerEvents: 'none' }}
+          >
+            <image href={harborChainSprite} x="-32" y="-20" width="64" height="44" />
+            <rect x="-36" y="16" width="72" height="14" rx="2" fill="rgba(27,23,20,0.9)" stroke="#E8C15A" strokeWidth="1" />
+            <text x="0" y="26" textAnchor="middle" fill="#F4D582" fontSize="7.4" fontFamily="IBM Plex Mono, monospace" fontWeight="700">
+              CHAIN ARMED
+            </text>
+          </g>
+        )}
+
+        {/* Clickable Refugee Camp Miniature Outside Home Walls */}
+        {activeCamp && refugeeCampSprite && (
+          <g
+            transform={`translate(${homePt.x + 56 * homePt.scale * tokenScale}, ${homePt.y - 12 * homePt.scale * tokenScale}) scale(${homePt.scale * tokenScale})`}
+            role={interactive ? 'button' : undefined}
+            tabIndex={interactive ? 0 : undefined}
+            aria-label={`Refugee camp from ${activeCamp.originName}: ${activeCamp.families} displaced families. Click to respond.`}
+            style={{ cursor: interactive ? 'pointer' : 'default', pointerEvents: 'auto' }}
+            onClick={() => {
+              if (!interactive) return;
+              soundEngine.playPapyrusRustle();
+              setInterceptWaveId(null);
+              setCampOpen((open) => !open);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (!interactive) return;
+                soundEngine.playPapyrusRustle();
+                setInterceptWaveId(null);
+                setCampOpen((open) => !open);
+              }
+            }}
+          >
+            <circle cx="0" cy="-2" r="28" className="map-camp-pulse-ring" />
+            <ellipse cx="2" cy="10" rx="20" ry="9" fill="rgba(18, 12, 8, 0.55)" />
+            <image href={refugeeCampSprite} x="-26" y="-28" width="52" height="52" />
+            <rect x="-34" y="16" width="68" height="15" rx="2" fill="rgba(42,26,14,0.94)" stroke="#E89238" strokeWidth="1.2" />
+            <text x="0" y="26.5" textAnchor="middle" fill="#F8E2BA" fontSize="7.6" fontFamily="Cinzel, serif" fontWeight="700">
+              CAMP ({activeCamp.families})
+            </text>
+          </g>
+        )}
+
+        {/* Engraved Bronze Drop Ripple Ring */}
+        {dropRipple && (
+          <circle
+            key={dropRipple.id}
+            cx={dropRipple.x}
+            cy={dropRipple.y}
+            r="14"
+            className="map-bronze-ripple"
+            style={{ pointerEvents: 'none' }}
+          />
+        )}
 
         {/* Oxidized Bronze Compass Rose Resting Naturally in the Sea Basin */}
         {compassSprite && (
@@ -856,6 +1198,212 @@ export function ReliefMapCanvas({
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {/* Tactical Intercept Wheel (Opens when clicking any Sea Peoples Fleet) */}
+      {interactive && activeInterceptWave && (
+        <div
+          className="intercept-wheel-backdrop"
+          onClick={() => setInterceptWaveId(null)}
+        >
+          <div
+            className="intercept-wheel-shell"
+            role="dialog"
+            aria-label={`Tactical Intercept Wheel for ${activeInterceptWave.group} raiders`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {wheelPlateSprite && (
+              <img
+                src={wheelPlateSprite}
+                alt=""
+                className="intercept-wheel-plate"
+                aria-hidden="true"
+                draggable={false}
+              />
+            )}
+            <div className="intercept-wheel-center">
+              <span className="decree-kicker" style={{ color: '#f4d582' }}>
+                {activeInterceptWave.group.toUpperCase()}
+              </span>
+              <strong className="display-font" style={{ fontSize: '0.88rem', color: '#f7efe0', whiteSpace: 'nowrap' }}>
+                {activeInterceptWave.scouted
+                  ? `STR ${activeInterceptWave.strength}`
+                  : 'STR ?'}
+              </strong>
+              <span style={{ fontSize: '0.68rem', color: '#d7c4a0' }}>
+                {Math.max(0, activeInterceptWave.arrivesOnTurn - game.turn) === 0
+                  ? 'Arriving Now'
+                  : `In ${activeInterceptWave.arrivesOnTurn - game.turn} Season${activeInterceptWave.arrivesOnTurn - game.turn > 1 ? 's' : ''}`}
+              </span>
+              <button
+                type="button"
+                className="intercept-wheel-close"
+                aria-label="Close intercept wheel"
+                onClick={() => setInterceptWaveId(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="btn-wheel-shadow"
+              className="intercept-spoke spoke-top"
+              disabled={Boolean(activeInterceptWave.scouted) || scoutSkiffsLeft <= 0}
+              onClick={() => {
+                dispatch({ type: 'SHADOW_RAIDER_WAVE', waveId: activeInterceptWave.id });
+              }}
+            >
+              {getUnitSprite('scout_skiff') && (
+                <img src={getUnitSprite('scout_skiff')!} alt="" aria-hidden="true" />
+              )}
+              <span>
+                {activeInterceptWave.scouted ? 'Scouted' : `Shadow (${scoutSkiffsLeft})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-wheel-reroute"
+              className="intercept-spoke spoke-left"
+              aria-pressed={Boolean(game.warTable?.reroutedConvoysThisTurn)}
+              onClick={() => {
+                dispatch({
+                  type: 'TOGGLE_CONVOYS_REROUTE',
+                  enabled: !game.warTable?.reroutedConvoysThisTurn,
+                });
+              }}
+            >
+              {getUnitSprite('merchant_barge') && (
+                <img src={getUnitSprite('merchant_barge')!} alt="" aria-hidden="true" />
+              )}
+              <span>
+                {game.warTable?.reroutedConvoysThisTurn ? 'Direct Sea' : 'Reroute -65%'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-wheel-trap"
+              className="intercept-spoke spoke-right"
+              disabled={!canArmTrap}
+              onClick={() => {
+                dispatch({ type: 'ARM_HARBOR_CHAIN_TRAP' });
+                setInterceptWaveId(null);
+              }}
+            >
+              {harborChainSprite && (
+                <img src={harborChainSprite} alt="" aria-hidden="true" />
+              )}
+              <span>
+                {game.warTable?.harborChainTrapArmed
+                  ? 'Trap Armed'
+                  : `Chain (${HARBOR_TRAP_BRONZE}B/${HARBOR_TRAP_TIMBER}T)`}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Refugee Camp Parchment Decision Card */}
+      {interactive && campOpen && activeCamp && (
+        <div
+          className="refugee-camp-card"
+          role="dialog"
+          aria-label={`Refugee camp from ${activeCamp.originName}`}
+        >
+          <div className="stepper-row" style={{ marginBlockEnd: '4px' }}>
+            <span className="decree-kicker" style={{ color: 'var(--crimson-600)' }}>
+              DISPLACED FAMILIES • {activeCamp.originName.toUpperCase()}
+            </span>
+            <button
+              type="button"
+              className="map-corner-btn"
+              aria-label="Close refugee camp card"
+              onClick={() => setCampOpen(false)}
+            >
+              ×
+            </button>
+          </div>
+          <h3 className="display-font" style={{ fontSize: '1.02rem', color: 'var(--ink-900)', marginBlockEnd: '4px' }}>
+            {activeCamp.families} Families Wait Outside Your Gate
+          </h3>
+          <p style={{ fontSize: '0.82rem', color: 'var(--ink-700)', marginBlockEnd: '10px', lineHeight: 1.35 }}>
+            Refugee potters, sailors, and smiths fleeing {activeCamp.originName} have pitched linen tents beside your outer ditch. How does the crown answer?
+          </p>
+          <div className="refugee-camp-actions">
+            <button
+              type="button"
+              id="btn-camp-open"
+              className="btn-primary-cta"
+              onClick={() => {
+                dispatch({ type: 'RESOLVE_REFUGEE_CAMP', choice: 'open_gate' });
+                setCampOpen(false);
+              }}
+            >
+              Open Inner Gate (-30 Grain → +1 Iron, +6 Mandate)
+            </button>
+            <button
+              type="button"
+              id="btn-camp-levy"
+              className="btn-subtle"
+              onClick={() => {
+                dispatch({ type: 'RESOLVE_REFUGEE_CAMP', choice: 'levy_militia' });
+                setCampOpen(false);
+              }}
+            >
+              Levy Outer Militia (+12 Walls, +8 Bronze, -8 Mandate)
+            </button>
+            <button
+              type="button"
+              id="btn-camp-barter"
+              className="btn-dismantle"
+              onClick={() => {
+                dispatch({ type: 'RESOLVE_REFUGEE_CAMP', choice: 'barter_away' });
+                setCampOpen(false);
+              }}
+            >
+              Barter & Turn Away (+45 Silver, +10 Bronze, -10 Mandate)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Dragged Miniature Following Cursor */}
+      {draggingMapToken && (
+        <div
+          className="war-token-drag-ghost"
+          aria-hidden="true"
+          style={{
+            left: `${draggingMapToken.x}px`,
+            top: `${draggingMapToken.y}px`,
+          }}
+        >
+          <img
+            src={
+              getUnitSprite(
+                draggingMapToken.kind === 'galley'
+                  ? 'galley_idle'
+                  : draggingMapToken.kind === 'chariot'
+                    ? 'chariot_idle'
+                    : draggingMapToken.kind === 'scout'
+                      ? 'scout_skiff'
+                      : 'merchant_barge',
+              ) ?? ''
+            }
+            alt=""
+            draggable={false}
+          />
+          <span className="war-token-drag-label">
+            {draggingMapToken.kind === 'galley'
+              ? 'Drop on Sea Lane'
+              : draggingMapToken.kind === 'chariot'
+                ? 'Drop on Land Road'
+                : draggingMapToken.kind === 'scout'
+                  ? 'Drop on Raider Fleet'
+                  : 'Drop on Trade Route'}
+          </span>
         </div>
       )}
 

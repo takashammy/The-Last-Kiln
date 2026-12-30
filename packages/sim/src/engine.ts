@@ -20,6 +20,8 @@ import {
   getExodusArkCost,
   getIronResearchCost,
   getRoutePartnerNode,
+  HARBOR_TRAP_BRONZE,
+  HARBOR_TRAP_TIMBER,
   isRouteUsableByPlayer,
   SCRAP_BATCH_COPPER,
   SCRAP_BATCH_OUTPUT,
@@ -322,6 +324,13 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
         kind: 'fleet',
       },
     ],
+    warTable: {
+      scoutSkiffsTotal: kingdomId === 'hattusa' ? 1 : 2,
+      scoutSkiffsUsedThisTurn: 0,
+      reroutedConvoysThisTurn: false,
+      harborChainTrapArmed: false,
+      refugeeCamp: null,
+    },
 
     activeDispatches: [],
     seenDispatchTemplates: [],
@@ -891,6 +900,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
         }
       } else if (order.receiveResource && order.receiveAmount) {
         const recv = Math.round(order.receiveAmount * deliveryFactor);
+        const rerouteDelay = route.kind === 'sea' && state.warTable?.reroutedConvoysThisTurn ? 1 : 0;
         state.inTransit.push({
           id: `ship-${state.turn}-${route.id}`,
           routeId: route.id,
@@ -898,7 +908,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
           to: state.homeNode,
           resource: order.receiveResource,
           amount: recv,
-          arrivesOnTurn: state.turn + route.transitTurns,
+          arrivesOnTurn: state.turn + route.transitTurns + rerouteDelay,
           escorted: route.escortAssigned > 0,
           kind: 'import',
         });
@@ -928,7 +938,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
   }
   const activePlayerRoutes = Object.values(state.routes).filter((r) => isRouteUsableByPlayer(state, r));
   const tariffIncome =
-    state.pillars.diplomacy.tier >= 2
+    state.pillars.diplomacy.tier >= 2 && !state.warTable?.harborChainTrapArmed
       ? activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11)
       : 0;
   const envoyBonus = state.districts?.envoy_hall?.status === 'fortified' ? 12 : 0;
@@ -1229,6 +1239,41 @@ function advanceSeasonAndDominoes(state: GameState): void {
   state.phase = 'kiln_desk';
   state.activeCrisis = null;
   state.signedDecreesThisTurn = [];
+  if (state.warTable) {
+    state.warTable.scoutSkiffsUsedThisTurn = 0;
+    state.warTable.reroutedConvoysThisTurn = false;
+    if (!state.warTable.refugeeCamp) {
+      const troubledNeighbors = Object.values(state.nodes).filter(
+        (n) => !n.isPlayer && (n.status === 'fallen' || n.status === 'besieged'),
+      );
+      const [spawnRoll, nextCampPrng] = chance(state.prng, state.globalCollapseIndex >= 14 ? 0.4 : 0.25);
+      state.prng = nextCampPrng;
+      const shouldSpawn =
+        troubledNeighbors.length > 0 ||
+        (state.turn >= 2 && spawnRoll) ||
+        (state.turn === 3 && !state.narrativeFlags.some((f) => f.startsWith('refugee_camp_')));
+      if (shouldSpawn) {
+        const pool =
+          troubledNeighbors.length > 0
+            ? troubledNeighbors
+            : Object.values(state.nodes).filter((n) => !n.isPlayer && n.status !== 'fallen');
+        const [originNode, nextOriginPrng] = pick(state.prng, pool);
+        state.prng = nextOriginPrng;
+        const [famBonus, nextFamPrng] = nextInt(state.prng, 0, 50);
+        state.prng = nextFamPrng;
+        state.warTable.refugeeCamp = {
+          id: `camp-${state.turn}`,
+          originNode: originNode.id,
+          originName: originNode.name,
+          families: 60 + famBonus,
+          arrivedTurn: state.turn,
+        };
+        state.turnEventsLog.push(
+          `Displaced families fleeing ${originNode.name} have pitched a refugee camp outside our walls.`,
+        );
+      }
+    }
+  }
 
   const [weatherLine, nextWeatherPrng] = pickSeasonalWeatherLine(
     state.prng,
@@ -1408,6 +1453,96 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         (route.kind === 'sea' ? galleysAssigned : chariotsAssigned) - route.escortAssigned;
       const available = Math.max(0, poolTotal - currentlyUsedElsewhere);
       route.escortAssigned = clamp(Math.floor(action.count), 0, Math.min(maxPerLane, available));
+      return state;
+    }
+
+    case 'SHADOW_RAIDER_WAVE': {
+      if (state.phase !== 'relief_map') return prevState;
+      if (!state.warTable) return prevState;
+      if (state.warTable.scoutSkiffsUsedThisTurn >= state.warTable.scoutSkiffsTotal) return prevState;
+      const wave = state.seaPeoplesWaves.find((w) => w.id === action.waveId);
+      if (!wave || wave.scouted) return prevState;
+      wave.scouted = true;
+      state.warTable.scoutSkiffsUsedThisTurn += 1;
+      const turnsAway = Math.max(0, wave.arrivesOnTurn - state.turn);
+      state.turnEventsLog.push(
+        `Scout skiff shadowed the ${wave.group.toUpperCase()} ${wave.kind} from ${wave.origin}: strength ${wave.strength}, striking ${state.nodes[wave.targetNode].name} in ${turnsAway === 0 ? 'this season' : `${turnsAway} season${turnsAway > 1 ? 's' : ''}`} (+8 Defense).`,
+      );
+      return state;
+    }
+
+    case 'TOGGLE_CONVOYS_REROUTE': {
+      if (state.phase !== 'relief_map') return prevState;
+      if (!state.warTable) return prevState;
+      state.warTable.reroutedConvoysThisTurn = action.enabled;
+      return state;
+    }
+
+    case 'ARM_HARBOR_CHAIN_TRAP': {
+      if (state.phase !== 'relief_map') return prevState;
+      if (!state.warTable || state.warTable.harborChainTrapArmed) return prevState;
+      if (state.pillars.maritime.tier < 2) return prevState;
+      if (
+        state.stockpile.bronze < HARBOR_TRAP_BRONZE ||
+        state.stockpile.timber < HARBOR_TRAP_TIMBER
+      ) {
+        return prevState;
+      }
+      state.stockpile.bronze -= HARBOR_TRAP_BRONZE;
+      state.stockpile.timber -= HARBOR_TRAP_TIMBER;
+      state.warTable.harborChainTrapArmed = true;
+      state.turnEventsLog.push(
+        `Harbor Chain Trap armed across the bay (-${HARBOR_TRAP_BRONZE} Bronze, -${HARBOR_TRAP_TIMBER} Timber; +18 Defense, tariffs paused).`,
+      );
+      return state;
+    }
+
+    case 'RESOLVE_REFUGEE_CAMP': {
+      if (state.phase !== 'relief_map') return prevState;
+      const camp = state.warTable?.refugeeCamp;
+      if (!camp) return prevState;
+
+      if (action.choice === 'open_gate') {
+        state.stockpile.grain = Math.max(0, state.stockpile.grain - 30);
+        state.refugeesSaved += camp.families;
+        state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+        applyPillarStabilityDelta(state, 'metallurgy', 4);
+        if (state.ironPips < 12) {
+          state.ironPips = clamp(state.ironPips + 1, 0, 12);
+          if (state.ironPips >= 12 && state.ironStage === 'none') {
+            state.ironStage = 'early';
+          }
+        }
+        if (!state.narrativeFlags.includes('refugee_camp_welcomed')) {
+          state.narrativeFlags.push('refugee_camp_welcomed');
+        }
+        state.turnEventsLog.push(
+          `Opened inner gates to ${camp.families} families from ${camp.originName} (-30 Grain, +6 Mandate, +4 Metallurgy, +1 Iron Progress).`,
+        );
+      } else if (action.choice === 'levy_militia') {
+        state.citadelIntegrity = clamp(state.citadelIntegrity + 12, 0, 100);
+        state.stockpile.bronze += 8;
+        state.legitimacy = clamp(state.legitimacy - 8, 0, 100);
+        state.refugeesSaved += Math.round(camp.families * 0.5);
+        if (!state.narrativeFlags.includes('refugee_camp_levied')) {
+          state.narrativeFlags.push('refugee_camp_levied');
+        }
+        state.turnEventsLog.push(
+          `Levied outer militia from the ${camp.originName} camp (+12 Walls, +8 Bronze, -8 Mandate).`,
+        );
+      } else {
+        state.stockpile.silver += 45;
+        state.stockpile.bronze += 10;
+        state.legitimacy = clamp(state.legitimacy - 10, 0, 100);
+        applyPillarStabilityDelta(state, 'diplomacy', -4);
+        if (!state.narrativeFlags.includes('refugee_camp_turned_away')) {
+          state.narrativeFlags.push('refugee_camp_turned_away');
+        }
+        state.turnEventsLog.push(
+          `Bartered water and turned away the ${camp.originName} camp (+45 Silver, +10 Bronze, -10 Mandate, -4 Diplomacy).`,
+        );
+      }
+      state.warTable.refugeeCamp = null;
       return state;
     }
 
@@ -1781,6 +1916,16 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           state.stockpile.grain = Math.max(0, state.stockpile.grain - 40);
           applyPillarStabilityDelta(state, 'literacy', -12);
           crisis.outcomeText = `The assault battered the gates (-${dmg} Citadel Integrity, -40 Grain looted, -12 Literacy Stability).`;
+        }
+
+        if (state.warTable?.harborChainTrapArmed) {
+          state.warTable.harborChainTrapArmed = false;
+          state.citadelIntegrity = clamp(state.citadelIntegrity + 10, 0, 100);
+          state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+          if (!state.narrativeFlags.includes('harbor_chain_trap_sprung')) {
+            state.narrativeFlags.push('harbor_chain_trap_sprung');
+          }
+          crisis.outcomeText = `${crisis.outcomeText ?? ''} Harbor Chain Trap sprung across the bay!`;
         }
       } else if (crisis.kind === 'earthquake') {
         if (stance.id === 'save_kiln_archive') {

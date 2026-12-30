@@ -331,6 +331,75 @@ class KilnSoundEngine {
       osc.stop(t + 0.85);
     });
   }
+
+  /** Weighty bronze-on-stone token drop clunk for war-table miniatures */
+  public playTokenDrop(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Warm stone thud
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(165, now);
+    thud.frequency.exponentialRampToValueAtTime(58, now + 0.11);
+    thudGain.gain.setValueAtTime(0.22, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    thud.connect(thudGain).connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.14);
+
+    // Subtle bronze ring clink
+    const clink = ctx.createOscillator();
+    const clinkGain = ctx.createGain();
+    clink.type = 'sine';
+    clink.frequency.setValueAtTime(920, now + 0.008);
+    clink.frequency.exponentialRampToValueAtTime(640, now + 0.14);
+    clinkGain.gain.setValueAtTime(0.075, now + 0.008);
+    clinkGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
+    clink.connect(clinkGain).connect(ctx.destination);
+    clink.start(now + 0.008);
+    clink.stop(now + 0.18);
+  }
+
+  /** Staggered bronze link rattle when arming the Harbor Chain Trap */
+  public playChainRattle(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    [0, 0.085, 0.185].forEach((offset, idx) => {
+      const t = now + offset;
+      const len = Math.floor(ctx.sampleRate * 0.07);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400 + idx * 320, t);
+      bp.Q.setValueAtTime(3.2, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      src.connect(bp).connect(g).connect(ctx.destination);
+      src.start(t);
+
+      const ping = ctx.createOscillator();
+      const pg = ctx.createGain();
+      ping.type = 'triangle';
+      ping.frequency.setValueAtTime(1180 - idx * 90, t);
+      pg.gain.setValueAtTime(0.055, t);
+      pg.gain.exponentialRampToValueAtTime(0.0008, t + 0.12);
+      ping.connect(pg).connect(ctx.destination);
+      ping.start(t);
+      ping.stop(t + 0.13);
+    });
+  }
 }
 
 export const soundEngine = new KilnSoundEngine();

@@ -18,19 +18,70 @@ import {
   WALL_REPAIR_TIMBER,
   type TradeRouteId,
 } from '@last-kiln/sim';
+import { getUnitSprite } from '../assets/assetManifest';
+import { soundEngine } from '../audio/soundscape';
 import { useGameStore } from '../store/gameStore';
 import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
+
+type MapTokenKind = 'galley' | 'chariot' | 'scout' | 'barge';
 
 export function ReliefMapStage() {
   const game = useGameStore((s) => s.game);
   const selectedRouteId = useGameStore((s) => s.selectedRouteId);
   const setSelectedRoute = useGameStore((s) => s.setSelectedRoute);
   const dispatch = useGameStore((s) => s.dispatch);
+  const activeMapToken = useGameStore((s) => s.activeMapToken);
+  const setActiveMapToken = useGameStore((s) => s.setActiveMapToken);
+  const setDraggingMapToken = useGameStore((s) => s.setDraggingMapToken);
   const [subTab, setSubTab] = useState<'map' | 'court'>('map');
   const [dockExpanded, setDockExpanded] = useState(false);
 
   const forecast = computeTurnForecast(game);
+  const scoutSkiffsLeft = Math.max(
+    0,
+    (game.warTable?.scoutSkiffsTotal ?? 2) - (game.warTable?.scoutSkiffsUsedThisTurn ?? 0),
+  );
+  const startTokenDrag = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    kind: MapTokenKind,
+    disabled: boolean,
+  ) => {
+    if (disabled || e.button !== 0) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let moved = false;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+        moved = true;
+      }
+      if (moved) {
+        setDraggingMapToken({ kind, x: ev.clientX, y: ev.clientY });
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) {
+        // Dispatch custom drop event handled directly by ReliefMapCanvas hit-targets
+        window.dispatchEvent(
+          new CustomEvent('kiln-token-drop', {
+            detail: { kind, clientX: ev.clientX, clientY: ev.clientY },
+          }),
+        );
+        setDraggingMapToken(null);
+      } else {
+        // Quick click toggles armed token selection for click-to-place accessibility
+        soundEngine.playBronzePing();
+        setActiveMapToken(activeMapToken === kind ? null : kind);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
   const hasPlotting = Object.values(game.ministers).some((m) => m.status === 'plotting');
   const playerRoutes = Object.values(game.routes).filter((r) =>
     getRoutePartnerNode(r, game.homeNode) !== null,
@@ -413,6 +464,96 @@ export function ReliefMapStage() {
                 </div>
               </div>
             )}
+
+            {/* Compact Painted Bronze Token Tray — Drag onto map or click then click */}
+            <div className="war-token-tray" role="toolbar" aria-label="War-Table Miniature Token Tray">
+              {(
+                [
+                  {
+                    kind: 'galley' as const,
+                    label: 'Galley',
+                    sprite: getUnitSprite('galley_idle'),
+                    count: forecast.galleysAvailable,
+                    hint: 'Drag onto sea lane to escort',
+                    disabled: forecast.galleysAvailable <= 0,
+                  },
+                  {
+                    kind: 'chariot' as const,
+                    label: 'Chariot',
+                    sprite: getUnitSprite('chariot_idle'),
+                    count: forecast.chariotsAvailable,
+                    hint: 'Drag onto road pass to guard',
+                    disabled: forecast.chariotsAvailable <= 0,
+                  },
+                  {
+                    kind: 'scout' as const,
+                    label: 'Scout',
+                    sprite: getUnitSprite('scout_skiff'),
+                    count: scoutSkiffsLeft,
+                    hint: 'Drag onto raider fleet to shadow (+8 Def)',
+                    disabled: scoutSkiffsLeft <= 0 || game.seaPeoplesWaves.every((w) => w.scouted),
+                  },
+                  {
+                    kind: 'barge' as const,
+                    label: 'Barge',
+                    sprite: getUnitSprite('merchant_barge'),
+                    count: playerRoutes.filter((r) => isRouteUsableByPlayer(game, r)).length,
+                    hint: 'Drag onto route to stage import',
+                    disabled: !playerRoutes.some((r) => isRouteUsableByPlayer(game, r)),
+                  },
+                ]
+              ).map((tok) => {
+                const isArmed = activeMapToken === tok.kind;
+                return (
+                  <button
+                    key={tok.kind}
+                    type="button"
+                    id={`btn-token-${tok.kind}`}
+                    className="war-token-slot"
+                    data-armed={isArmed}
+                    disabled={tok.disabled}
+                    aria-pressed={isArmed}
+                    title={tok.hint}
+                    onPointerDown={(e) => startTokenDrag(e, tok.kind, tok.disabled)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (!tok.disabled) setActiveMapToken(isArmed ? null : tok.kind);
+                      }
+                    }}
+                  >
+                    <span className="war-token-icon">
+                      {tok.sprite ? <img src={tok.sprite} alt="" draggable={false} /> : null}
+                    </span>
+                    <span className="war-token-meta">
+                      <span className="war-token-name">{tok.label}</span>
+                      <span className="war-token-count tabular">×{tok.count}</span>
+                    </span>
+                  </button>
+                );
+              })}
+
+              {(game.warTable?.harborChainTrapArmed || game.warTable?.reroutedConvoysThisTurn) && (
+                <div className="war-table-status-badges" aria-live="polite">
+                  {game.warTable?.harborChainTrapArmed && (
+                    <span className="dock-staged-badge" id="badge-trap-armed">
+                      CHAIN TRAP (+18)
+                    </span>
+                  )}
+                  {game.warTable?.reroutedConvoysThisTurn && (
+                    <button
+                      type="button"
+                      className="dock-staged-badge dock-staged-btn"
+                      id="badge-reroute-active"
+                      title="Click to restore direct coastal shipping"
+                      onClick={() => dispatch({ type: 'TOGGLE_CONVOYS_REROUTE', enabled: false })}
+                    >
+                      REROUTED -65% ×
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Sleek Single-Row Docked War-Table Foundry & Trade Strip */}
             <div className="war-table-dock-bar">

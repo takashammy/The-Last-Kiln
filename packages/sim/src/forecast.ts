@@ -22,6 +22,9 @@ export const SCRAP_BATCH_OUTPUT = 7;
 export const WALL_REPAIR_TIMBER = 25;
 export const WALL_REPAIR_GAIN = 13;
 
+export const HARBOR_TRAP_BRONZE = 6;
+export const HARBOR_TRAP_TIMBER = 15;
+
 export function getIronResearchCost(state: GameState): { timber: number; silver: number; pipsGain: number } {
   const timberBase = state.kingdomId === 'hattusa' ? 30 : 40;
   const foundryDiscount = state.districts?.foundry_quarter?.status === 'fortified' ? 6 : 0;
@@ -120,6 +123,9 @@ export function getEffectiveRoutePiracy(state: GameState, route: TradeRouteState
   }
   if (route.status === 'strained') risk += 0.12;
   risk -= route.escortAssigned * 0.22;
+  if (route.kind === 'sea' && state.warTable?.reroutedConvoysThisTurn) {
+    risk *= 0.35;
+  }
   return Math.max(0.04, Math.min(0.85, Number(risk.toFixed(2))));
 }
 
@@ -222,7 +228,7 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   }
   const activePlayerRoutes = Object.values(state.routes).filter((r) => isRouteUsableByPlayer(state, r));
   const tariffIncome =
-    state.pillars.diplomacy.tier >= 2
+    state.pillars.diplomacy.tier >= 2 && !state.warTable?.harborChainTrapArmed
       ? activePlayerRoutes.length * (state.kingdomId === 'ugarit' ? 18 : 11)
       : 0;
   const envoyBonus = state.districts?.envoy_hall?.status === 'fortified' ? 12 : 0;
@@ -368,11 +374,19 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   const marshalBonus = state.ministers?.marshal?.status === 'loyal' ? 10 : 0;
   const ambushBonus =
     state.kingdomId === 'egypt' && (state.kingdomState?.nileAmbushCharges ?? 0) > 0 ? 22 : 0;
+  const harborTrapBonus = state.warTable?.harborChainTrapArmed ? 18 : 0;
+  const scoutBonus = state.seaPeoplesWaves.some(
+    (w) => w.targetNode === state.homeNode && w.arrivesOnTurn <= state.turn + 1 && w.scouted,
+  )
+    ? 8
+    : 0;
   const homeDefensePower = Math.round(
     ((galleysHome * 12 + chariotsHome * 15 + Math.max(0, projected.bronze) * 0.45) * combatMult +
       federateBonus +
       marshalBonus +
-      ambushBonus) *
+      ambushBonus +
+      harborTrapBonus +
+      scoutBonus) *
       wallFactor *
       egyptBonus,
   );

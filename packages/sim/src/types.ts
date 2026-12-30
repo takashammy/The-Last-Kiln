@@ -166,6 +166,23 @@ export interface SeaPeoplesWave {
   arrivesOnTurn: number;
   origin: string;
   kind: 'fleet' | 'ox_cart';
+  scouted?: boolean;
+}
+
+export interface RefugeeCampState {
+  id: string;
+  originNode: NodeId;
+  originName: string;
+  families: number;
+  arrivedTurn: number;
+}
+
+export interface WarTableState {
+  scoutSkiffsTotal: number;
+  scoutSkiffsUsedThisTurn: number;
+  reroutedConvoysThisTurn: boolean;
+  harborChainTrapArmed: boolean;
+  refugeeCamp: RefugeeCampState | null;
 }
 
 export interface DispatchEffect {
@@ -468,6 +485,7 @@ export interface GameState {
   routes: Record<TradeRouteId, TradeRouteState>;
   inTransit: InTransitShipment[];
   seaPeoplesWaves: SeaPeoplesWave[];
+  warTable: WarTableState;
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
@@ -494,6 +512,10 @@ export type GameAction =
   | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }
   | { type: 'SET_ROUTE_ORDER'; routeId: TradeRouteId; order?: RouteOrder }
   | { type: 'SET_ROUTE_ESCORT'; routeId: TradeRouteId; count: number }
+  | { type: 'SHADOW_RAIDER_WAVE'; waveId: string }
+  | { type: 'TOGGLE_CONVOYS_REROUTE'; enabled: boolean }
+  | { type: 'ARM_HARBOR_CHAIN_TRAP' }
+  | { type: 'RESOLVE_REFUGEE_CAMP'; choice: 'open_gate' | 'levy_militia' | 'barter_away' }
   | { type: 'SET_GRANARY_RATION'; ration: 'full' | 'tight' | 'starvation' }
   | { type: 'SET_SCRIBE_FUNDING'; funding: 'full' | 'reduced' | 'none' }
   | { type: 'TOGGLE_WALL_REPAIR'; enabled: boolean }

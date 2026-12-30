@@ -692,4 +692,115 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(quotes.honest).not.toBe(quotes.mythic);
     expect(quotes.censored).not.toBe(quotes.mythic);
   });
+
+  it('supports Wave A war-table actions: scout shadowing, convoy rerouting, harbor chain trap parity & spring, and refugee camps', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-WAVEA-1' });
+    s.phase = 'relief_map';
+    s.stockpile.bronze = 40;
+    s.stockpile.timber = 80;
+    s.stockpile.grain = 200;
+    s.stockpile.silver = 150;
+
+    // 1. Scout skiff shadows incoming wave (+8 defense factor)
+    const defBeforeScout = computeTurnForecast(s).homeDefensePower;
+    const waveId = s.seaPeoplesWaves[0]!.id;
+    s.seaPeoplesWaves[0]!.arrivesOnTurn = 2; // within turn+1 window
+    s = applyAction(s, { type: 'SHADOW_RAIDER_WAVE', waveId });
+    expect(s.seaPeoplesWaves[0]!.scouted).toBe(true);
+    expect(s.warTable.scoutSkiffsUsedThisTurn).toBe(1);
+    expect(computeTurnForecast(s).homeDefensePower).toBeGreaterThan(defBeforeScout);
+
+    // 2. Convoy reroute cuts sea piracy & adds +1 transit turn
+    s = applyAction(s, { type: 'TOGGLE_CONVOYS_REROUTE', enabled: true });
+    expect(s.warTable.reroutedConvoysThisTurn).toBe(true);
+    const seaRoute = s.routes.ugarit_alashiya;
+    const normalOrders = getSuggestedRouteOrders(s, seaRoute);
+    const ord = normalOrders.find((o) => o.mode === 'import')!;
+    s = applyAction(s, { type: 'SET_ROUTE_ORDER', routeId: seaRoute.id, order: ord });
+
+    // 3. Arm Harbor Chain Trap (deducts 6 Brz / 15 Timb, pauses tariffs, matches forecast exactly)
+    const silverBeforeTrap = s.stockpile.silver;
+    const forecastBeforeTrap = computeTurnForecast(s);
+    s = applyAction(s, { type: 'ARM_HARBOR_CHAIN_TRAP' });
+    expect(s.warTable.harborChainTrapArmed).toBe(true);
+    expect(s.stockpile.bronze).toBe(34);
+    expect(s.stockpile.timber).toBe(65);
+    const forecastWithTrap = computeTurnForecast(s);
+    expect(forecastWithTrap.resourceDelta.silver).toBeLessThan(forecastBeforeTrap.resourceDelta.silver);
+    expect(forecastWithTrap.homeDefensePower).toBeGreaterThan(defBeforeScout);
+
+    // Fire turn and confirm forecast silver parity + reroute transit delay + trap stays armed until raid
+    const preFireSilver = s.stockpile.silver;
+    const preFireForecast = computeTurnForecast(s);
+    s = applyAction(s, { type: 'ADVANCE_TO_DECREES' });
+    s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+    s.activeCrisis = null;
+    s = applyAction(s, { type: 'FIRE_KILN' });
+    expect(s.stockpile.silver).toBe(preFireSilver + preFireForecast.resourceDelta.silver);
+    expect(silverBeforeTrap).toBeGreaterThanOrEqual(0);
+    // Rerouted sea shipment gets +1 turn delay
+    const shipped = s.inTransit.find((t) => t.routeId === seaRoute.id);
+    if (shipped) {
+      expect(shipped.arrivesOnTurn).toBe(1 + seaRoute.transitTurns + 1);
+    }
+
+    // 4. Trap springs on Sea Peoples raid
+    s.seaPeoplesWaves = [
+      {
+        id: 'wave-trap-test',
+        group: 'sherden',
+        strength: 30,
+        targetNode: 'ugarit',
+        arrivesOnTurn: s.turn,
+        origin: 'Test Sea',
+        kind: 'fleet',
+      },
+    ];
+    s.phase = 'palace_decrees';
+    s = applyAction(s, { type: 'ADVANCE_TO_RECKONING' });
+    expect(s.activeCrisis?.kind).toBe('sea_peoples_raid');
+    s = applyAction(s, { type: 'RESOLVE_CRISIS_STANCE', stanceId: 'endure_assault' });
+    expect(s.warTable.harborChainTrapArmed).toBe(false);
+    expect(s.narrativeFlags).toContain('harbor_chain_trap_sprung');
+    expect(s.activeCrisis?.outcomeText).toContain('Harbor Chain Trap sprung');
+
+    // 5. Refugee camp resolves all 3 branches cleanly
+    const makeCampState = () => {
+      const st = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-CAMP-1' });
+      st.phase = 'relief_map';
+      st.citadelIntegrity = 60;
+      st.legitimacy = 50;
+      st.stockpile.grain = 120;
+      st.stockpile.silver = 50;
+      st.stockpile.bronze = 20;
+      st.ironPips = 2;
+      st.warTable.refugeeCamp = {
+        id: 'camp-test',
+        originNode: 'mycenae',
+        originName: 'Mycenae',
+        families: 80,
+        arrivedTurn: 2,
+      };
+      return st;
+    };
+
+    const opened = applyAction(makeCampState(), { type: 'RESOLVE_REFUGEE_CAMP', choice: 'open_gate' });
+    expect(opened.warTable.refugeeCamp).toBeNull();
+    expect(opened.stockpile.grain).toBe(90);
+    expect(opened.ironPips).toBe(3);
+    expect(opened.refugeesSaved).toBe(80);
+    expect(opened.narrativeFlags).toContain('refugee_camp_welcomed');
+
+    const levied = applyAction(makeCampState(), { type: 'RESOLVE_REFUGEE_CAMP', choice: 'levy_militia' });
+    expect(levied.citadelIntegrity).toBe(72);
+    expect(levied.stockpile.bronze).toBe(28);
+    expect(levied.legitimacy).toBe(42);
+    expect(levied.narrativeFlags).toContain('refugee_camp_levied');
+
+    const bartered = applyAction(makeCampState(), { type: 'RESOLVE_REFUGEE_CAMP', choice: 'barter_away' });
+    expect(bartered.stockpile.silver).toBe(95);
+    expect(bartered.stockpile.bronze).toBe(30);
+    expect(bartered.legitimacy).toBe(40);
+    expect(bartered.narrativeFlags).toContain('refugee_camp_turned_away');
+  });
 });
