@@ -7,6 +7,7 @@ export * from './data/crisesAndChronicles.js';
 export * from './data/courtVoicesAndRumors.js';
 export * from './data/royalHousehold.js';
 export * from './data/sealAndOracle.js';
+export * from './data/rivalKings.js';
 export * from './forecast.js';
 export * from './scenarios.js';
 export * from './epilogue.js';

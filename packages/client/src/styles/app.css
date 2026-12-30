@@ -5297,4 +5297,82 @@
     font-size: 0.78rem;
     cursor: pointer;
   }
+
+  /* ==========================================================================
+     WAVE G — LIVING RIVAL KINGS, EXILED MONARCHS & SMUGGLER'S COVE
+     ========================================================================== */
+  .rival-kings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .rival-king-card {
+    padding: 9px 11px;
+    border-radius: 4px;
+    border: 1px solid rgb(156 112 48 / 0.55);
+    background: linear-gradient(180deg, rgb(247 238 218 / 0.94) 0%, rgb(228 211 180 / 0.94) 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.74rem;
+  }
+
+  .stance-pill {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .stance-pill[data-stance='blood_brother'] { background: #265947; color: #e8fff5; }
+  .stance-pill[data-stance='cordial'] { background: #6b5d34; color: #fff6dc; }
+  .stance-pill[data-stance='suspicious'] { background: #964f1f; color: #ffe8d4; }
+  .stance-pill[data-stance='bitter_rival'] { background: #781f18; color: #ffdcd8; }
+
+  .exiled-monarch-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 5px;
+    border: 1.5px solid #c9973e;
+    background: linear-gradient(135deg, rgb(52 34 20 / 0.94) 0%, rgb(34 22 14 / 0.96) 100%);
+    color: #f6e7ce;
+    flex-wrap: wrap;
+    box-shadow: 0 10px 26px rgb(8 4 2 / 0.55);
+  }
+
+  .smuggler-cove-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-color: #d98f32;
+    background: linear-gradient(180deg, #4b3118 0%, #2b1a0c 100%);
+    color: #ffdba0;
+  }
+
+  .smuggler-deal-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 4px;
+    border: 1px solid rgb(168 118 52 / 0.55);
+    background: rgb(246 236 214 / 0.92);
+  }
+
+  .war-table-floating-triggers {
+    position: relative;
+    z-index: 16;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-block-end: 2px;
+    pointer-events: auto;
+  }
 }

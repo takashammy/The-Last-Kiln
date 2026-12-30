@@ -12,6 +12,10 @@ import {
   LIVER_ORACLE_SEEDS,
   SOLAR_ECLIPSE_EVENT,
 } from './data/sealAndOracle.js';
+import {
+  createInitialRivalKings,
+  createSeasonalSmugglerDeals,
+} from './data/rivalKings.js';
 import { createInitialNodes, createInitialRoutes, KINGDOMS, PILLAR_META } from './data/world.js';
 import { buildAlternateMythQuotes, buildEpilogueReport } from './epilogue.js';
 import {
@@ -375,6 +379,14 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       eclipseOccurred: false,
     },
     ghostEchoes: config.ghostEchoes ?? [],
+    rivalKings: createInitialRivalKings(kingdom.homeNode),
+    exiledMonarch: null,
+    smugglersCove: {
+      unlocked: false,
+      harborCorruption: 0,
+      dealsUsedThisTurn: 0,
+      deals: createSeasonalSmugglerDeals(1),
+    },
 
     activeDispatches: [],
     seenDispatchTemplates: [],
@@ -1015,7 +1027,8 @@ function advanceSeasonAndDominoes(state: GameState): void {
     (state.courtIntrigue?.heirs ?? []).filter(
       (h) => h.status === 'court' && h.auraKind === 'trade',
     ).length * 6;
-  state.stockpile.silver += tariffIncome + envoyBonus + heirTradeBonus;
+  const corruptionSkim = (state.smugglersCove?.harborCorruption ?? 0) >= 40 ? 6 : 0;
+  state.stockpile.silver += tariffIncome + envoyBonus + heirTradeBonus - corruptionSkim;
 
   if (state.season === 'harvest') {
     const drought = getDroughtSeverity(state);
@@ -1391,6 +1404,48 @@ function advanceSeasonAndDominoes(state: GameState): void {
       state.rituals.eclipseOccurred = true;
       state.rituals.activeEclipse = { ...SOLAR_ECLIPSE_EVENT, turn: state.turn };
     }
+  }
+  if (state.rivalKings) {
+    for (const rk of Object.values(state.rivalKings)) {
+      const node = state.nodes[rk.nodeId];
+      if (!node || node.isPlayer) continue;
+      if (node.trust >= 78) rk.stance = 'blood_brother';
+      else if (node.trust >= 52) rk.stance = 'cordial';
+      else if (node.trust >= 32) rk.stance = 'suspicious';
+      else rk.stance = 'bitter_rival';
+      if (node.trust >= 65 || state.pillars.literacy.tier >= 4) {
+        rk.agendaRevealed = true;
+      }
+      if (
+        node.status === 'fallen' &&
+        !state.exiledMonarch &&
+        !state.narrativeFlags.includes(`exiled_spawned_${node.id}`)
+      ) {
+        state.narrativeFlags.push(`exiled_spawned_${node.id}`);
+        state.exiledMonarch = {
+          nodeId: node.id,
+          rulerName: rk.rulerName,
+          originName: node.name,
+          arrivedTurn: state.turn,
+        };
+        state.turnEventsLog.push(
+          `EXILED MONARCH: ${rk.rulerName} has fled fallen ${node.name} and begs sanctuary at our gate!`,
+        );
+      }
+    }
+  }
+  if (state.smugglersCove) {
+    const anySnapped = Object.values(state.routes).some(
+      (r) => getRoutePartnerNode(r, state.homeNode) && r.status === 'snapped',
+    );
+    if (!state.smugglersCove.unlocked && (state.globalCollapseIndex > 35 || anySnapped)) {
+      state.smugglersCove.unlocked = true;
+      state.turnEventsLog.push(
+        'UNDERGROUND COVE: Smuggler lanterns flickered open below the outer cliffs.',
+      );
+    }
+    state.smugglersCove.dealsUsedThisTurn = 0;
+    state.smugglersCove.deals = createSeasonalSmugglerDeals(state.turn);
   }
   if (state.warTable) {
     state.warTable.scoutSkiffsUsedThisTurn = 0;
@@ -2844,6 +2899,85 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         'crisis',
       );
       state.rituals.activeEclipse = null;
+      return state;
+    }
+
+    case 'RESOLVE_EXILED_MONARCH': {
+      const exiled = state.exiledMonarch;
+      if (!exiled) return prevState;
+      if (action.choice === 'grant_sanctuary') {
+        state.citadelIntegrity = clamp(state.citadelIntegrity + 8, 0, 100);
+        state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+        state.refugeesSaved += 35;
+        if (!state.narrativeFlags.includes('exiled_king_sanctuary')) {
+          state.narrativeFlags.push('exiled_king_sanctuary');
+        }
+        recordTablet(
+          state,
+          `Sanctuary of ${exiled.rulerName}`,
+          `We opened the guest wing to the displaced monarch of ${exiled.originName}; veteran guards joined our ramparts.`,
+          'dispatch',
+        );
+        state.turnEventsLog.push(`Granted sanctuary to ${exiled.rulerName} (+8 Walls, +6 Mandate, +35 Refugees).`);
+      } else if (action.choice === 'seize_treasury') {
+        state.stockpile.silver += 55;
+        state.stockpile.bronze += 12;
+        state.legitimacy = clamp(state.legitimacy - 14, 0, 100);
+        state.turnEventsLog.push(`Seized ${exiled.rulerName}’s fleeing chests (+55 Silver, +12 Bronze, -14 Mandate).`);
+      } else {
+        state.stockpile.silver += 35;
+        const incoming = state.seaPeoplesWaves.find((w) => w.arrivesOnTurn >= state.turn);
+        if (incoming) incoming.arrivesOnTurn += 1;
+        if (!state.narrativeFlags.includes('exiled_king_ransomed')) {
+          state.narrativeFlags.push('exiled_king_ransomed');
+        }
+        recordTablet(
+          state,
+          `Ransom of ${exiled.rulerName}`,
+          `For thirty-five talents and one quiet season, we surrendered a fallen crown at the border.`,
+          'dispatch',
+        );
+        state.turnEventsLog.push(`Ransomed ${exiled.rulerName} (+35 Silver, next raider wave delayed 1 season).`);
+      }
+      state.exiledMonarch = null;
+      return state;
+    }
+
+    case 'TRADE_SMUGGLER_COVE': {
+      if (!state.smugglersCove?.unlocked) return prevState;
+      const deal = state.smugglersCove.deals.find((d) => d.id === action.dealId);
+      if (!deal || deal.purchased || state.stockpile.silver < deal.costSilver) return prevState;
+      state.stockpile.silver -= deal.costSilver;
+      deal.purchased = true;
+      state.smugglersCove.dealsUsedThisTurn += 1;
+      state.smugglersCove.harborCorruption = clamp(
+        state.smugglersCove.harborCorruption + deal.corruptionGain,
+        0,
+        100,
+      );
+      if (deal.kind === 'deserter_tin_copper') {
+        state.stockpile.tin += 4;
+        state.stockpile.copper += 12;
+      } else if (deal.kind === 'stolen_temple_grain') {
+        state.stockpile.grain += 65;
+      } else {
+        state.ironPips = clamp(state.ironPips + 1, 0, 12);
+        if (state.ironPips >= 12 && state.ironStage === 'none') state.ironStage = 'early';
+        state.scribes += 1;
+      }
+      if (!state.narrativeFlags.includes('smuggler_cove_ledgers')) {
+        state.narrativeFlags.push('smuggler_cove_ledgers');
+      }
+      recordTablet(
+        state,
+        `Underground Deal: ${deal.label}`,
+        `Under shuttered quay lanterns we traded ${deal.costSilver} silver for ${deal.gainSummary}.`,
+        'dispatch',
+      );
+      if (state.smugglersCove.harborCorruption >= 45) {
+        adjustMinisterLoyalty(state, 'diplomacy', -8);
+      }
+      state.turnEventsLog.push(`Smuggler’s Cove: ${deal.label} (${deal.gainSummary}).`);
       return state;
     }
 

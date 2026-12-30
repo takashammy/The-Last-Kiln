@@ -25,6 +25,7 @@ import { soundEngine } from '../audio/soundscape';
 import { useGameStore } from '../store/gameStore';
 import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
 import { ReliefMapCanvas } from './ReliefMapCanvas';
+import { WorldDiplomacyOverlays } from './WorldDiplomacyOverlays';
 
 type MapTokenKind = 'galley' | 'chariot' | 'scout' | 'barge';
 
@@ -151,6 +152,7 @@ export function ReliefMapStage() {
 
           {/* Bottom-Docked Collapsible War-Table Foundry & Trade Bar */}
           <div className="war-table-dock" data-expanded={dockExpanded}>
+            <WorldDiplomacyOverlays />
             {dockExpanded && (
               <div className="triage-grid war-table-drawer">
                 {/* 1. Selected Trade Route Dispatch Dial & Escorts */}

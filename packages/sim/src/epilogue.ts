@@ -436,6 +436,29 @@ export const EPILOGUE_STRATUM_CATALOG: readonly EpilogueStratumEntry[] = [
     render: (s) =>
       `Inherited Seal Echo: Stratigraphy shows trade goods stamped with the seal of an older fallen court (${s.ghostEchoes![0]!.ruler}), linking successive reigns across the ash.`,
   },
+  {
+    id: 'flag_exiled_king_sanctuary',
+    priority: 85,
+    predicate: (s) => s.narrativeFlags.includes('exiled_king_sanctuary'),
+    render: () =>
+      `Sanctuary of Two Kings: Double royal signet rings found in the guest wing attest that a displaced rival monarch sheltered beneath this palace roof.`,
+  },
+  {
+    id: 'flag_exiled_king_ransomed',
+    priority: 84,
+    predicate: (s) => s.narrativeFlags.includes('exiled_king_ransomed'),
+    render: () =>
+      `The Ransomed Crown: A terse treaty receipt documents a fugitive king traded back across the sea for one quiet season.`,
+  },
+  {
+    id: 'flag_smuggler_cove_ledgers',
+    priority: 86,
+    predicate: (s) =>
+      s.narrativeFlags.includes('smuggler_cove_ledgers') ||
+      (s.smugglersCove?.harborCorruption ?? 0) >= 25,
+    render: () =>
+      `Smuggler’s Cove Tallies: Stashed beneath false floor tiles near the outer jetty lay ciphered oil and tin receipts bypassing royal customs.`,
+  },
   // Districts, refugees, federates, ministers, Iron Rebirth & literacy
   {
     id: 'refugees_quarter',

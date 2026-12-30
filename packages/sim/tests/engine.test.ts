@@ -1127,4 +1127,38 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     const ended = applyAction(s, { type: 'FIRE_KILN' });
     expect(ended.epilogue?.archaeologistNotes?.some((n) => n.includes('King Ammurapi'))).toBe(true);
   });
+
+  it('supports Wave G: living rival kings, exiled monarchs, smuggler cove deals, and corruption tariff parity', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-WAVEG-1' });
+    expect(s.rivalKings.pi_ramesses.rulerName).toBe('Ramses III');
+
+    // 1. Exiled monarch gate resolution (sanctuary)
+    s.exiledMonarch = {
+      nodeId: 'mycenae',
+      rulerName: 'Wanax of Pylos',
+      originName: 'Mycenae',
+      arrivedTurn: 2,
+    };
+    const wallsBefore = s.citadelIntegrity;
+    s = applyAction(s, { type: 'RESOLVE_EXILED_MONARCH', choice: 'grant_sanctuary' });
+    expect(s.exiledMonarch).toBeNull();
+    expect(s.citadelIntegrity).toBeGreaterThanOrEqual(wallsBefore);
+    expect(s.narrativeFlags).toContain('exiled_king_sanctuary');
+
+    // 2. Smuggler's Cove deals & corruption tariff skim parity
+    s.smugglersCove.unlocked = true;
+    s.smugglersCove.harborCorruption = 30;
+    s.stockpile.silver = 180;
+    const tinDeal = s.smugglersCove.deals[0]!;
+    s = applyAction(s, { type: 'TRADE_SMUGGLER_COVE', dealId: tinDeal.id });
+    expect(s.smugglersCove.harborCorruption).toBeGreaterThanOrEqual(40);
+    expect(s.narrativeFlags).toContain('smuggler_cove_ledgers');
+
+    const preFireSilver = s.stockpile.silver;
+    const fc = computeTurnForecast(s);
+    s.phase = 'seasons_reckoning';
+    s.activeCrisis = null;
+    s = applyAction(s, { type: 'FIRE_KILN' });
+    expect(s.stockpile.silver).toBe(preFireSilver + fc.resourceDelta.silver);
+  });
 });

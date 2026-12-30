@@ -236,7 +236,8 @@ export function computeTurnForecast(state: GameState): TurnForecast {
   const heirTradeBonus = (state.courtIntrigue?.heirs ?? []).filter(
     (h) => h.status === 'court' && h.auraKind === 'trade',
   ).length * 6;
-  delta.silver += tariffIncome + envoyBonus + heirTradeBonus;
+  const corruptionSkim = (state.smugglersCove?.harborCorruption ?? 0) >= 40 ? 6 : 0;
+  delta.silver += tariffIncome + envoyBonus + heirTradeBonus - corruptionSkim;
 
   // 2. Harvest season grain yield
   if (state.season === 'harvest') {

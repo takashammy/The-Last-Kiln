@@ -427,6 +427,46 @@ export interface GhostDynastyEcho {
   turnsSurvived: number;
 }
 
+export type RivalMonarchStance = 'blood_brother' | 'cordial' | 'suspicious' | 'bitter_rival';
+
+export interface RivalMonarchState {
+  nodeId: NodeId;
+  rulerName: string;
+  stance: RivalMonarchStance;
+  secretAgenda: string;
+  agendaRevealed: boolean;
+  oathsHonored: number;
+  oathsBroken: number;
+  lastMemory: string;
+}
+
+export interface ExiledMonarchEvent {
+  nodeId: NodeId;
+  rulerName: string;
+  originName: string;
+  arrivedTurn: number;
+}
+
+export type SmugglerDealKind = 'deserter_tin_copper' | 'stolen_temple_grain' | 'runaway_iron_smiths';
+
+export interface SmugglerDeal {
+  id: string;
+  kind: SmugglerDealKind;
+  label: string;
+  costSummary: string;
+  gainSummary: string;
+  costSilver: number;
+  corruptionGain: number;
+  purchased: boolean;
+}
+
+export interface SmugglersCoveState {
+  unlocked: boolean;
+  harborCorruption: number;
+  dealsUsedThisTurn: number;
+  deals: SmugglerDeal[];
+}
+
 export interface CollapseSeedProfile {
   seed: string;
   droughtPeakTurn: number;
@@ -618,6 +658,9 @@ export interface GameState {
   customSeal: CustomSealConfig;
   rituals: RitualsAndSealState;
   ghostEchoes?: GhostDynastyEcho[];
+  rivalKings: Record<NodeId, RivalMonarchState>;
+  exiledMonarch: ExiledMonarchEvent | null;
+  smugglersCove: SmugglersCoveState;
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
@@ -671,6 +714,8 @@ export type GameAction =
   | { type: 'ENACT_SCRIPT_REFORM' }
   | { type: 'RESOLVE_LIVER_ORACLE'; choice: 'heed_a' | 'heed_b' | 'dismiss_priests' }
   | { type: 'RESOLVE_SOLAR_ECLIPSE'; choice: 'penitence' | 'scholar_calm' | 'exploit_awe' }
+  | { type: 'RESOLVE_EXILED_MONARCH'; choice: 'grant_sanctuary' | 'seize_treasury' | 'ransom_king' }
+  | { type: 'TRADE_SMUGGLER_COVE'; dealId: string }
   | { type: 'ADVANCE_TO_RELIEF_MAP' }
   | { type: 'SET_BRONZE_BATCHES'; batches: number; useScrap?: boolean }
   | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }

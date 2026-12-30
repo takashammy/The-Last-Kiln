@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import {
   applyAction,
   createInitialHeirs,
+  createInitialRivalKings,
   createInitialState,
+  createSeasonalSmugglerDeals,
   DEFAULT_CUSTOM_SEAL,
   type CampaignMode,
   type CustomSealConfig,
@@ -83,6 +85,20 @@ function loadSavedState(): GameState | null {
           activeOracle: null,
           activeEclipse: null,
           eclipseOccurred: false,
+        };
+      }
+      if (!parsed.rivalKings) {
+        parsed.rivalKings = createInitialRivalKings(parsed.homeNode);
+      }
+      if (parsed.exiledMonarch === undefined) {
+        parsed.exiledMonarch = null;
+      }
+      if (!parsed.smugglersCove) {
+        parsed.smugglersCove = {
+          unlocked: false,
+          harborCorruption: 0,
+          dealsUsedThisTurn: 0,
+          deals: createSeasonalSmugglerDeals(parsed.turn ?? 1),
         };
       }
       return parsed;
@@ -246,6 +262,14 @@ export const useGameStore = create<ClientStore>((set, get) => ({
       case 'SET_ROUTE_ORDER':
       case 'TOGGLE_IRON_BLOOMERY':
         soundEngine.playBronzePing();
+        break;
+      case 'RESOLVE_EXILED_MONARCH':
+        soundEngine.playCylinderSeal();
+        announcement = 'Royal verdict issued to the exiled monarch at the outer gate.';
+        break;
+      case 'TRADE_SMUGGLER_COVE':
+        soundEngine.playTokenDrop();
+        announcement = 'Clandestine smuggler cargo unloaded beneath shuttered quay lanterns.';
         break;
       case 'STOKE_BLOOMERY_CEDAR':
         soundEngine.playHearthStoke();
