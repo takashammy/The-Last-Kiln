@@ -398,6 +398,22 @@ export const EPILOGUE_STRATUM_CATALOG: readonly EpilogueStratumEntry[] = [
     render: () =>
       `Gilded Boast Formula: Late-reign royal inscriptions switch abruptly to sweeping triumph hymns—far grander than the charred arrow-debris unearthed in the same courtyard.`,
   },
+  {
+    id: 'flag_forgery_exposed',
+    priority: 86,
+    predicate: (s) =>
+      s.narrativeFlags.includes('forgery_exposed') || (s.diplomacy?.forgeriesExposed ?? 0) > 0,
+    render: () =>
+      `The Counterfeit Cylinder: Curators discovered a duplicate hematite seal carved slightly askew—proof the palace stamped forged foreign dispatches to misdirect rivals.`,
+  },
+  {
+    id: 'flag_royal_marriage_pact',
+    priority: 84,
+    predicate: (s) =>
+      s.narrativeFlags.includes('royal_marriage_pact') || Boolean(s.diplomacy?.royalMarriageNode),
+    render: () =>
+      `Bridal Dowry Tablets: Inventory lists of lapis beads, linen robes, and diplomatic rings reveal a desperate dynastic marriage sealed beneath falling walls.`,
+  },
   // Districts, refugees, federates, ministers, Iron Rebirth & literacy
   {
     id: 'refugees_quarter',

@@ -5,6 +5,7 @@ import {
   computeTurnForecast,
   CONFLICTING_WITNESS_RUMORS,
   createInitialState,
+  createPrng,
   CRISIS_VARIANTS,
   DISPATCH_TEMPLATES,
   DROP2_STORY_CHAINS,
@@ -12,6 +13,7 @@ import {
   DROP4_COURT_CLASH_DISPATCHES,
   DROP5_REBIRTH_DISPATCHES,
   EPILOGUE_STRATUM_CATALOG,
+  evaluateCounterOfferReception,
   exportChronicleSnapshot,
   getSuggestedRouteOrders,
   KINGDOMS,
@@ -910,5 +912,81 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     mythBase.citadelIntegrity = 0;
     const mythEnd = applyAction(mythBase, { type: 'FIRE_KILN' });
     expect(mythEnd.epilogue?.museumVerdict?.id).toBe('imperial_myth');
+  });
+
+  it('supports Wave C: counter-offer bargaining, proactive envoys, dynastic marriage, and Whisper Network forgery exposure', () => {
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-WAVEC-1' });
+    const foreignDisp = s.activeDispatches.find((d) => d.senderNode !== 'palace');
+    expect(foreignDisp).toBeDefined();
+
+    // 1. Evaluate counter-offer reception & submit
+    const generousEval = evaluateCounterOfferReception(s, foreignDisp!.id, 'full', 'bronze', 'none');
+    const harshEval = evaluateCounterOfferReception(s, foreignDisp!.id, 'half', 'none', 'tin_road');
+    expect(generousEval.acceptChance).toBeGreaterThan(harshEval.acceptChance);
+
+    s = applyAction(s, {
+      type: 'SUBMIT_COUNTER_OFFER',
+      dispatchId: foreignDisp!.id,
+      quantityMode: 'half',
+      substitute: 'copper',
+      condition: 'royal_pledge',
+    });
+    expect(foreignDisp!.id && s.activeDispatches.find((d) => d.id === foreignDisp!.id)?.answeredChoiceId).toBe('counter_offer');
+    expect(s.diplomacy.counterOfferUsedDispatchIds).toContain(foreignDisp!.id);
+
+    // 2. Proactive envoys (once per season)
+    s.phase = 'relief_map';
+    s.stockpile.silver = 180;
+    s = applyAction(s, {
+      type: 'SEND_PROACTIVE_ENVOY',
+      targetNode: 'alashiya',
+      purpose: 'relief_plea',
+    });
+    expect(s.diplomacy.envoySentThisTurn).toBe(true);
+    expect(s.stockpile.silver).toBe(145);
+    // Blocked second send same turn
+    const blocked = applyAction(s, {
+      type: 'SEND_PROACTIVE_ENVOY',
+      targetNode: 'hattusa',
+      purpose: 'raider_warning',
+    });
+    expect(blocked.stockpile.silver).toBe(145);
+
+    // Reset turn lock to test dynastic marriage & counterfeit redirect
+    s.diplomacy.envoySentThisTurn = false;
+    s = applyAction(s, {
+      type: 'SEND_PROACTIVE_ENVOY',
+      targetNode: 'pi_ramesses',
+      purpose: 'dynastic_marriage',
+    });
+    expect(s.diplomacy.royalMarriageNode).toBe('pi_ramesses');
+    expect(s.narrativeFlags).toContain('royal_marriage_pact');
+
+    s.diplomacy.envoySentThisTurn = false;
+    s.diplomacy.whisperHeat = 70;
+    s.ministers.archivist.status = 'disgruntled';
+    let sawExposure = false;
+    for (let i = 0; i < 12; i++) {
+      const trial = applyAction(
+        {
+          ...s,
+          prng: createPrng(`KILN-FORGE-${i}`),
+          diplomacy: { ...s.diplomacy, envoySentThisTurn: false },
+        },
+        {
+          type: 'SEND_PROACTIVE_ENVOY',
+          targetNode: 'hattusa',
+          purpose: 'redirect_raiders',
+          counterfeit: true,
+          spoofSender: 'pi_ramesses',
+        },
+      );
+      if (trial.diplomacy.forgeriesExposed > 0) {
+        sawExposure = true;
+        expect(trial.narrativeFlags).toContain('forgery_exposed');
+        break;
+      }
+    }
+    expect(sawExposure).toBe(true);
   });
 });

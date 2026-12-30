@@ -42,6 +42,9 @@ import type {
   CampaignMode,
   ClayDispatch,
   CollapseSeedProfile,
+  CounterOfferCondition,
+  CounterOfferQuantity,
+  CounterOfferSubstitute,
   CrisisEvent,
   DistrictId,
   FiredTabletRecord,
@@ -54,6 +57,7 @@ import type {
   PillarId,
   PillarState,
   PillarTier,
+  ReceptionRating,
   ResourceId,
   SeaPeoplesGroup,
   Season,
@@ -335,6 +339,14 @@ export function createInitialState(config: NewGameConfig = {}): GameState {
       brittleBronzeStock: 0,
       cedarStokedThisTurn: false,
       propagandaBackfireUntilTurn: 0,
+    },
+    diplomacy: {
+      envoySentThisTurn: false,
+      counterOfferUsedDispatchIds: [],
+      whisperHeat: 0,
+      forgeriesExposed: 0,
+      royalMarriageNode: null,
+      lastEnvoyLog: null,
     },
 
     activeDispatches: [],
@@ -1253,6 +1265,11 @@ function advanceSeasonAndDominoes(state: GameState): void {
   if (state.kilnState) {
     state.kilnState.cedarStokedThisTurn = false;
   }
+  if (state.diplomacy) {
+    state.diplomacy.envoySentThisTurn = false;
+    state.diplomacy.whisperHeat = Math.max(0, state.diplomacy.whisperHeat - 8);
+    state.diplomacy.counterOfferUsedDispatchIds = [];
+  }
   if (state.warTable) {
     state.warTable.scoutSkiffsUsedThisTurn = 0;
     state.warTable.reroutedConvoysThisTurn = false;
@@ -1325,6 +1342,54 @@ function advanceSeasonAndDominoes(state: GameState): void {
   if (forecast.warnings.length > 0 && state.turnEventsLog.length > 10) {
     state.turnEventsLog = state.turnEventsLog.slice(-8);
   }
+}
+
+export function evaluateCounterOfferReception(
+  state: GameState,
+  dispatchId: string,
+  quantityMode: CounterOfferQuantity,
+  substitute: CounterOfferSubstitute,
+  condition: CounterOfferCondition,
+): { rating: ReceptionRating; acceptChance: number; summary: string } {
+  const disp = state.activeDispatches.find((d) => d.id === dispatchId);
+  const senderNode = disp && disp.senderNode !== 'palace' ? state.nodes[disp.senderNode] : null;
+  const trust = senderNode?.trust ?? 50;
+  const desperate = senderNode?.status === 'strained' || senderNode?.status === 'besieged';
+  const dipTier = state.pillars.diplomacy.tier;
+
+  let score = 48 + Math.round((trust - 50) * 0.45) + (dipTier - 2) * 8;
+  if (desperate) score += 12;
+  if (quantityMode === 'full') score += 16;
+  else score -= 14;
+
+  if (substitute === 'bronze') score += 14;
+  else if (substitute === 'copper') score += 8;
+  else if (substitute === 'timber') score += 6;
+
+  if (condition === 'tin_road') score -= 10;
+  else if (condition === 'naval_escort') score -= 6;
+  else if (condition === 'royal_pledge') score -= 4;
+
+  const acceptChance = clamp(Math.round(score), 12, 95);
+  const rating: ReceptionRating =
+    acceptChance >= 76
+      ? 'generous'
+      : acceptChance >= 56
+        ? 'fair'
+        : acceptChance >= 36
+          ? 'tense'
+          : 'insulting';
+
+  const summary =
+    rating === 'generous'
+      ? `Likely welcomed (${acceptChance}% acceptance)`
+      : rating === 'fair'
+        ? `Reasonable terms (${acceptChance}% acceptance)`
+        : rating === 'tense'
+          ? `Risky counter (${acceptChance}% acceptance)`
+          : `May offend envoy (${acceptChance}% acceptance)`;
+
+  return { rating, acceptChance, summary };
 }
 
 export function applyAction(prevState: GameState, action: GameAction): GameState {
@@ -1409,6 +1474,183 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       }
 
       state.turnEventsLog.push(`Stamped reply to "${disp.title}": ${choice.label}.`);
+      return state;
+    }
+
+    case 'SUBMIT_COUNTER_OFFER': {
+      if (state.phase !== 'kiln_desk') return prevState;
+      const disp = state.activeDispatches.find((d) => d.id === action.dispatchId);
+      if (!disp || disp.answeredChoiceId || disp.senderNode === 'palace') return prevState;
+
+      const senderNode = state.nodes[disp.senderNode];
+      const evalRes = evaluateCounterOfferReception(
+        state,
+        action.dispatchId,
+        action.quantityMode,
+        action.substitute,
+        action.condition,
+      );
+
+      // Payment according to substitute & quantity
+      const mult = action.quantityMode === 'half' ? 0.5 : 1;
+      if (action.substitute === 'copper') {
+        const amt = Math.round(14 * mult);
+        state.stockpile.copper = Math.max(0, state.stockpile.copper - amt);
+      } else if (action.substitute === 'timber') {
+        const amt = Math.round(24 * mult);
+        state.stockpile.timber = Math.max(0, state.stockpile.timber - amt);
+      } else if (action.substitute === 'bronze') {
+        const amt = Math.round(8 * mult);
+        state.stockpile.bronze = Math.max(0, state.stockpile.bronze - amt);
+      } else {
+        const amt = Math.round(28 * mult);
+        state.stockpile.silver = Math.max(0, state.stockpile.silver - amt);
+      }
+
+      const [accepted, nextPrng] = chance(state.prng, evalRes.acceptChance / 100);
+      state.prng = nextPrng;
+      disp.answeredChoiceId = 'counter_offer';
+      if (state.diplomacy && !state.diplomacy.counterOfferUsedDispatchIds.includes(disp.id)) {
+        state.diplomacy.counterOfferUsedDispatchIds.push(disp.id);
+      }
+
+      if (accepted) {
+        senderNode.trust = clamp(senderNode.trust + 6, 0, 100);
+        state.legitimacy = clamp(state.legitimacy + 4, 0, 100);
+        let condNote = 'terms revised';
+        if (action.condition === 'tin_road') {
+          state.stockpile.tin += 4;
+          condNote = 'tin shipment promised (+4 Tin)';
+        } else if (action.condition === 'naval_escort') {
+          state.citadelIntegrity = clamp(state.citadelIntegrity + 6, 0, 100);
+          condNote = 'escort squadron pledged (+6 Walls)';
+        } else if (action.condition === 'royal_pledge') {
+          senderNode.trust = clamp(senderNode.trust + 8, 0, 100);
+          condNote = 'royal oath renewed (+8 Trust)';
+        }
+        recordTablet(
+          state,
+          `Counter-Offer Accepted: ${disp.title}`,
+          `${senderNode.name} accepted our ${action.quantityMode} counter in ${action.substitute === 'none' ? 'silver' : action.substitute} (${condNote}).`,
+          'dispatch',
+        );
+        state.turnEventsLog.push(
+          `Counter-offer accepted by ${senderNode.name} (${evalRes.rating.toUpperCase()} — ${condNote}).`,
+        );
+      } else {
+        senderNode.trust = clamp(senderNode.trust - 8, 0, 100);
+        state.legitimacy = clamp(state.legitimacy - 4, 0, 100);
+        recordTablet(
+          state,
+          `Counter-Offer Rejected: ${disp.title}`,
+          `The envoy from ${senderNode.name} turned back angry at our pared terms.`,
+          'dispatch',
+        );
+        state.turnEventsLog.push(
+          `Counter-offer rejected by ${senderNode.name} (-8 Trust, -4 Mandate).`,
+        );
+      }
+      return state;
+    }
+
+    case 'SEND_PROACTIVE_ENVOY': {
+      if (state.phase !== 'relief_map') return prevState;
+      if (!state.diplomacy || state.diplomacy.envoySentThisTurn) return prevState;
+      const target = state.nodes[action.targetNode];
+      if (!target || target.isPlayer || target.status === 'fallen') return prevState;
+
+      const usingCounterfeit = Boolean(action.counterfeit);
+      const archivistLoyal = state.ministers?.archivist?.status === 'loyal';
+      const forgeSurcharge = usingCounterfeit && !archivistLoyal ? 25 : 0;
+
+      if (action.purpose === 'relief_plea') {
+        if (state.stockpile.silver < 35 + forgeSurcharge) return prevState;
+        state.stockpile.silver -= 35 + forgeSurcharge;
+        if (target.id === 'alashiya') {
+          state.stockpile.copper += 18;
+          state.diplomacy.lastEnvoyLog = `${target.name} dispatched +18 Copper ingots in answer to our plea.`;
+        } else if (target.id === 'carchemish' || target.id === 'assyria') {
+          state.stockpile.tin += 5;
+          state.diplomacy.lastEnvoyLog = `${target.name} released +5 Tin bars along the northern caravan track.`;
+        } else {
+          state.stockpile.grain += 50;
+          state.diplomacy.lastEnvoyLog = `${target.name} opened its quay stores (+50 Grain).`;
+        }
+        target.trust = clamp(target.trust + (usingCounterfeit ? 0 : 4), 0, 100);
+      } else if (action.purpose === 'raider_warning') {
+        if (forgeSurcharge > 0 && state.stockpile.silver < forgeSurcharge) return prevState;
+        state.stockpile.silver -= forgeSurcharge;
+        target.trust = clamp(target.trust + 10, 0, 100);
+        target.stability = clamp(target.stability + 8, 0, 100);
+        state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
+        state.diplomacy.lastEnvoyLog = `Shared raider charts with ${target.name} (+10 Trust, +8 Stability).`;
+      } else if (action.purpose === 'redirect_raiders') {
+        if (state.stockpile.silver < 40 + forgeSurcharge) return prevState;
+        state.stockpile.silver -= 40 + forgeSurcharge;
+        const incoming = state.seaPeoplesWaves.find((w) => w.arrivesOnTurn >= state.turn);
+        if (incoming) {
+          incoming.strength = Math.max(12, incoming.strength - (usingCounterfeit ? 14 : 10));
+          incoming.arrivesOnTurn += usingCounterfeit ? 1 : 0;
+        }
+        target.stability = clamp(target.stability - (usingCounterfeit ? 10 : 6), 0, 100);
+        state.diplomacy.whisperHeat = clamp(
+          state.diplomacy.whisperHeat + (usingCounterfeit ? 28 : 18),
+          0,
+          100,
+        );
+        state.diplomacy.lastEnvoyLog = incoming
+          ? `Raider scouts steered toward ${target.name} (next fleet weakened & delayed).`
+          : `False harbor charts planted along ${target.name}'s coast.`;
+      } else if (action.purpose === 'dynastic_marriage') {
+        if (state.stockpile.silver < 45 + forgeSurcharge) return prevState;
+        state.stockpile.silver -= 45 + forgeSurcharge;
+        state.diplomacy.royalMarriageNode = target.id;
+        target.trust = clamp(target.trust + 14, 0, 100);
+        state.legitimacy = clamp(state.legitimacy + 8, 0, 100);
+        if (!state.narrativeFlags.includes('royal_marriage_pact')) {
+          state.narrativeFlags.push('royal_marriage_pact');
+        }
+        state.diplomacy.lastEnvoyLog = `Sealed a dynastic marriage pact with ${target.name} (+14 Trust, +8 Mandate).`;
+      }
+
+      // Counterfeit Seal exposure check (Whisper Network)
+      if (usingCounterfeit) {
+        const risk = clamp(
+          0.18 +
+            state.diplomacy.whisperHeat * 0.006 -
+            (archivistLoyal ? 0.14 : 0) -
+            (state.pillars.literacy.tier >= 4 ? 0.08 : 0),
+          0.08,
+          0.78,
+        );
+        const [exposed, nextExpPrng] = chance(state.prng, risk);
+        state.prng = nextExpPrng;
+        if (exposed) {
+          state.diplomacy.forgeriesExposed += 1;
+          target.trust = clamp(target.trust - 16, 0, 100);
+          if (action.spoofSender && state.nodes[action.spoofSender]) {
+            state.nodes[action.spoofSender].trust = clamp(
+              state.nodes[action.spoofSender].trust - 14,
+              0,
+              100,
+            );
+          }
+          state.legitimacy = clamp(state.legitimacy - 10, 0, 100);
+          if (!state.narrativeFlags.includes('forgery_exposed')) {
+            state.narrativeFlags.push('forgery_exposed');
+          }
+          recordTablet(
+            state,
+            `Counterfeit Seal Exposed at ${target.name}`,
+            `Scribes matched the crooked hematite groove on our forged letter — scandal erupted across the sea.`,
+            'dispatch',
+          );
+          state.diplomacy.lastEnvoyLog = `SCANDAL! ${target.name} exposed our forged seal (-16 Trust, -10 Mandate)!`;
+        }
+      }
+
+      state.diplomacy.envoySentThisTurn = true;
+      state.turnEventsLog.push(`Royal Envoy → ${target.name}: ${state.diplomacy.lastEnvoyLog}`);
       return state;
     }
 

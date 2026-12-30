@@ -16,9 +16,11 @@ import {
   SCRAP_BATCH_TIMBER,
   WALL_REPAIR_GAIN,
   WALL_REPAIR_TIMBER,
+  type EnvoyPurpose,
+  type NodeId,
   type TradeRouteId,
 } from '@last-kiln/sim';
-import { getUnitSprite } from '../assets/assetManifest';
+import { getUiSprite, getUnitSprite, getVerdictStampSprite } from '../assets/assetManifest';
 import { soundEngine } from '../audio/soundscape';
 import { useGameStore } from '../store/gameStore';
 import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
@@ -36,6 +38,12 @@ export function ReliefMapStage() {
   const setDraggingMapToken = useGameStore((s) => s.setDraggingMapToken);
   const [subTab, setSubTab] = useState<'map' | 'court'>('map');
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [envoyOpen, setEnvoyOpen] = useState(false);
+  const foreignNodes = Object.values(game.nodes).filter((n) => !n.isPlayer && n.status !== 'fallen');
+  const [envoyTarget, setEnvoyTarget] = useState<NodeId>(foreignNodes[0]?.id ?? 'hattusa');
+  const [envoyPurpose, setEnvoyPurpose] = useState<EnvoyPurpose>('relief_plea');
+  const [envoyCounterfeit, setEnvoyCounterfeit] = useState(false);
+  const [envoySpoof, setEnvoySpoof] = useState<NodeId>('pi_ramesses');
 
   const forecast = computeTurnForecast(game);
   const scoutSkiffsLeft = Math.max(
@@ -670,6 +678,25 @@ export function ReliefMapStage() {
 
               <button
                 type="button"
+                id="btn-open-envoy-modal"
+                className="btn-subtle envoy-dock-btn"
+                disabled={Boolean(game.diplomacy?.envoySentThisTurn) || foreignNodes.length === 0}
+                onClick={() => setEnvoyOpen(true)}
+                title="Dispatch one proactive royal envoy per season (or forge a counterfeit seal)"
+              >
+                {getUiSprite('icon_envoy_tablet') && (
+                  <img
+                    src={getUiSprite('icon_envoy_tablet')!}
+                    alt=""
+                    aria-hidden="true"
+                    style={{ inlineSize: '18px', blockSize: '18px', objectFit: 'contain' }}
+                  />
+                )}
+                {game.diplomacy?.envoySentThisTurn ? 'Envoy Sent' : 'Press Envoy Tablet'}
+              </button>
+
+              <button
+                type="button"
                 id="btn-war-table-drawer"
                 className="btn-subtle"
                 aria-expanded={dockExpanded}
@@ -679,6 +706,156 @@ export function ReliefMapStage() {
               </button>
             </div>
           </div>
+
+          {envoyOpen && (() => {
+            const archivistLoyal = game.ministers?.archivist?.status === 'loyal';
+            const forgeSurcharge = envoyCounterfeit && !archivistLoyal ? 25 : 0;
+            const baseCost =
+              envoyPurpose === 'relief_plea'
+                ? 35
+                : envoyPurpose === 'redirect_raiders'
+                  ? 40
+                  : envoyPurpose === 'dynastic_marriage'
+                    ? 45
+                    : 0;
+            const totalCost = baseCost + forgeSurcharge;
+            const exposureRiskPct = Math.round(
+              Math.min(
+                0.78,
+                Math.max(
+                  0.08,
+                  0.18 +
+                    (game.diplomacy?.whisperHeat ?? 0) * 0.006 -
+                    (archivistLoyal ? 0.14 : 0) -
+                    (game.pillars.literacy.tier >= 4 ? 0.08 : 0),
+                ),
+              ) * 100,
+            );
+            const cfSeal = getVerdictStampSprite('seal_counterfeit');
+            return (
+              <div className="envoy-modal-backdrop" role="dialog" aria-modal="true" aria-label="Proactive Royal Envoy & Whisper Network">
+                <div className="envoy-modal-card">
+                  <div className="stepper-row">
+                    <div>
+                      <div className="decree-kicker">TWO-WAY DIPLOMACY • ONCE PER SEASON</div>
+                      <h2 className="display-font" style={{ fontSize: '1.15rem' }}>
+                        Press Royal Envoy Tablet
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      className="intercept-wheel-close"
+                      aria-label="Close envoy modal"
+                      onClick={() => setEnvoyOpen(false)}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div className="envoy-form-grid">
+                    <label className="bargain-dial">
+                      <span>Target Kingdom</span>
+                      <select
+                        id="select-envoy-target"
+                        className="carved-select"
+                        value={envoyTarget}
+                        onChange={(e) => setEnvoyTarget(e.target.value as NodeId)}
+                      >
+                        {foreignNodes.map((n) => (
+                          <option key={n.id} value={n.id}>
+                            {n.name} (Trust {n.trust}%)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="bargain-dial">
+                      <span>Envoy Purpose</span>
+                      <select
+                        id="select-envoy-purpose"
+                        className="carved-select"
+                        value={envoyPurpose}
+                        onChange={(e) => setEnvoyPurpose(e.target.value as EnvoyPurpose)}
+                      >
+                        <option value="relief_plea">Plea for Relief (-35S → +Grain/Cu/Tin)</option>
+                        <option value="raider_warning">Share Raider Warning (Free → +10 Trust)</option>
+                        <option value="redirect_raiders">Redirect Raiders (-40S → Weaken Wave)</option>
+                        <option value="dynastic_marriage">Dynastic Marriage (-45S → Pact)</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="whisper-toggle-box" data-active={envoyCounterfeit}>
+                    {cfSeal && (
+                      <img src={cfSeal} alt="" aria-hidden="true" className="counterfeit-seal-img" />
+                    )}
+                    <div style={{ flex: 1, minInlineSize: 0 }}>
+                      <label className="whisper-check-row">
+                        <input
+                          type="checkbox"
+                          id="chk-counterfeit-seal"
+                          checked={envoyCounterfeit}
+                          onChange={(e) => setEnvoyCounterfeit(e.target.checked)}
+                        />
+                        <strong>Use Counterfeit Foreign Seal (Whisper Network)</strong>
+                      </label>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--ink-700)', marginBlockStart: '2px' }}>
+                        {archivistLoyal
+                          ? `Loyal Archivist covers forgery fee • Exposure Risk: ${exposureRiskPct}%`
+                          : `+25S black-market carver fee • Exposure Risk: ${exposureRiskPct}%`}
+                      </div>
+                      {envoyCounterfeit && (
+                        <select
+                          aria-label="Spoofed foreign sender"
+                          className="carved-select"
+                          style={{ marginBlockStart: '6px' }}
+                          value={envoySpoof}
+                          onChange={(e) => setEnvoySpoof(e.target.value as NodeId)}
+                        >
+                          {foreignNodes
+                            .filter((n) => n.id !== envoyTarget)
+                            .map((n) => (
+                              <option key={n.id} value={n.id}>
+                                Stamp as: {n.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+
+                  {game.diplomacy?.lastEnvoyLog && (
+                    <div style={{ fontSize: '0.74rem', fontStyle: 'italic', color: 'var(--ink-700)' }}>
+                      Last Dispatch: {game.diplomacy.lastEnvoyLog}
+                    </div>
+                  )}
+
+                  <div className="stepper-row" style={{ marginBlockStart: '4px' }}>
+                    <span className="tabular" style={{ fontSize: '0.78rem' }}>
+                      Cost: <strong>{totalCost} Silver</strong> • Whisper Heat: <strong>{game.diplomacy?.whisperHeat ?? 0}%</strong>
+                    </span>
+                    <button
+                      type="button"
+                      id="btn-send-envoy"
+                      className="btn-primary-cta"
+                      disabled={game.stockpile.silver < totalCost}
+                      onClick={() => {
+                        dispatch({
+                          type: 'SEND_PROACTIVE_ENVOY',
+                          targetNode: envoyTarget,
+                          purpose: envoyPurpose,
+                          counterfeit: envoyCounterfeit,
+                          spoofSender: envoyCounterfeit ? envoySpoof : undefined,
+                        });
+                        setEnvoyOpen(false);
+                      }}
+                    >
+                      Seal &amp; Dispatch Envoy →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </>
       )}
     </section>

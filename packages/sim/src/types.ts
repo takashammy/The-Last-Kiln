@@ -321,6 +321,21 @@ export interface KilnFoundryState {
   propagandaBackfireUntilTurn: number;
 }
 
+export type CounterOfferQuantity = 'full' | 'half';
+export type CounterOfferSubstitute = 'none' | 'copper' | 'timber' | 'bronze';
+export type CounterOfferCondition = 'none' | 'tin_road' | 'naval_escort' | 'royal_pledge';
+export type EnvoyPurpose = 'relief_plea' | 'raider_warning' | 'redirect_raiders' | 'dynastic_marriage';
+export type ReceptionRating = 'insulting' | 'tense' | 'fair' | 'generous';
+
+export interface DiplomacyState {
+  envoySentThisTurn: boolean;
+  counterOfferUsedDispatchIds: string[];
+  whisperHeat: number;
+  forgeriesExposed: number;
+  royalMarriageNode: NodeId | null;
+  lastEnvoyLog: string | null;
+}
+
 export interface CollapseSeedProfile {
   seed: string;
   droughtPeakTurn: number;
@@ -507,6 +522,7 @@ export interface GameState {
   seaPeoplesWaves: SeaPeoplesWave[];
   warTable: WarTableState;
   kilnState: KilnFoundryState;
+  diplomacy: DiplomacyState;
 
   activeDispatches: ClayDispatch[];
   seenDispatchTemplates: string[];
@@ -528,6 +544,20 @@ export interface GameState {
 
 export type GameAction =
   | { type: 'ANSWER_DISPATCH'; dispatchId: string; choiceId: string }
+  | {
+      type: 'SUBMIT_COUNTER_OFFER';
+      dispatchId: string;
+      quantityMode: CounterOfferQuantity;
+      substitute: CounterOfferSubstitute;
+      condition: CounterOfferCondition;
+    }
+  | {
+      type: 'SEND_PROACTIVE_ENVOY';
+      targetNode: NodeId;
+      purpose: EnvoyPurpose;
+      counterfeit?: boolean;
+      spoofSender?: NodeId;
+    }
   | { type: 'ADVANCE_TO_RELIEF_MAP' }
   | { type: 'SET_BRONZE_BATCHES'; batches: number; useScrap?: boolean }
   | { type: 'TOGGLE_IRON_BLOOMERY'; enabled: boolean }

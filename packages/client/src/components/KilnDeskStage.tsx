@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import {
+  evaluateCounterOfferReception,
+  type CounterOfferCondition,
+  type CounterOfferQuantity,
+  type CounterOfferSubstitute,
+} from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
 import { getEventSprite, getFxSprite, getUiSprite } from '../assets/assetManifest';
 import { SealMedallion } from './Glyphs';
@@ -37,6 +43,10 @@ export function KilnDeskStage() {
   const dispatch = useGameStore((s) => s.dispatch);
 
   const [peekMap, setPeekMap] = useState(false);
+  const [bargainOpen, setBargainOpen] = useState(false);
+  const [bargainQty, setBargainQty] = useState<CounterOfferQuantity>('half');
+  const [bargainSub, setBargainSub] = useState<CounterOfferSubstitute>('none');
+  const [bargainCond, setBargainCond] = useState<CounterOfferCondition>('none');
 
   // Press Space or M (when not inside a button/input) to Peek Relief Map
   useEffect(() => {
@@ -211,6 +221,99 @@ export function KilnDeskStage() {
                     );
                   })}
                 </div>
+
+                {!active.answeredChoiceId && active.senderNode !== 'palace' && (() => {
+                  const preview = evaluateCounterOfferReception(
+                    game,
+                    active.id,
+                    bargainQty,
+                    bargainSub,
+                    bargainCond,
+                  );
+                  return (
+                    <div className="bargain-wrap" style={{ position: 'relative', zIndex: 1 }}>
+                      <button
+                        type="button"
+                        id="btn-toggle-bargain"
+                        className="btn-subtle bargain-toggle-btn"
+                        aria-expanded={bargainOpen}
+                        onClick={() => setBargainOpen((o) => !o)}
+                      >
+                        {bargainOpen ? 'Hide Counter-Offer ▲' : 'Press Counter-Offer (3 Dials) ▼'}
+                      </button>
+
+                      {bargainOpen && (
+                        <div className="bargain-strip" id="panel-bargain-strip">
+                          <div className="bargain-strip-head">
+                            <span className="decree-kicker">ENVOY COUNTER-OFFER</span>
+                            <span className="reception-pill" data-rating={preview.rating} id="badge-reception">
+                              {preview.rating.toUpperCase()} • {preview.acceptChance}%
+                            </span>
+                          </div>
+                          <div className="bargain-dials">
+                            <label className="bargain-dial">
+                              <span>Quantity</span>
+                              <select
+                                className="carved-select"
+                                value={bargainQty}
+                                onChange={(e) => setBargainQty(e.target.value as CounterOfferQuantity)}
+                              >
+                                <option value="full">Full Measure</option>
+                                <option value="half">Half Measure</option>
+                              </select>
+                            </label>
+                            <label className="bargain-dial">
+                              <span>Substitute</span>
+                              <select
+                                className="carved-select"
+                                value={bargainSub}
+                                onChange={(e) => setBargainSub(e.target.value as CounterOfferSubstitute)}
+                              >
+                                <option value="none">Silver (28)</option>
+                                <option value="copper">Copper (14)</option>
+                                <option value="timber">Timber (24)</option>
+                                <option value="bronze">Bronze (8)</option>
+                              </select>
+                            </label>
+                            <label className="bargain-dial">
+                              <span>Condition</span>
+                              <select
+                                className="carved-select"
+                                value={bargainCond}
+                                onChange={(e) => setBargainCond(e.target.value as CounterOfferCondition)}
+                              >
+                                <option value="none">No Condition</option>
+                                <option value="tin_road">Demand +4 Tin</option>
+                                <option value="naval_escort">Naval Escort (+6W)</option>
+                                <option value="royal_pledge">Royal Oath (+8T)</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div className="bargain-strip-foot">
+                            <span style={{ fontSize: '0.72rem', color: 'var(--ink-700)' }}>{preview.summary}</span>
+                            <button
+                              type="button"
+                              id="btn-submit-counter-offer"
+                              className="clay-edit-btn clay-prop-btn"
+                              onClick={() => {
+                                dispatch({
+                                  type: 'SUBMIT_COUNTER_OFFER',
+                                  dispatchId: active.id,
+                                  quantityMode: bargainQty,
+                                  substitute: bargainSub,
+                                  condition: bargainCond,
+                                });
+                                setBargainOpen(false);
+                              }}
+                            >
+                              Seal Counter-Offer
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </article>
             ) : (
               <div className="panel-surface" style={{ padding: '24px' }}>

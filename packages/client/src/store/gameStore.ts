@@ -49,6 +49,16 @@ function loadSavedState(): GameState | null {
           propagandaBackfireUntilTurn: 0,
         };
       }
+      if (!parsed.diplomacy) {
+        parsed.diplomacy = {
+          envoySentThisTurn: false,
+          counterOfferUsedDispatchIds: [],
+          whisperHeat: 0,
+          forgeriesExposed: 0,
+          royalMarriageNode: null,
+          lastEnvoyLog: null,
+        };
+      }
       return parsed;
     }
     return null;
@@ -187,6 +197,19 @@ export const useGameStore = create<ClientStore>((set, get) => ({
       case 'ANSWER_DISPATCH':
         soundEngine.playStylusTap();
         announcement = 'Reply seal impressed into clay tablet.';
+        break;
+      case 'SUBMIT_COUNTER_OFFER':
+        soundEngine.playCylinderSeal();
+        announcement = 'Counter-offer sealed and pressed onto the envoy tablet.';
+        break;
+      case 'SEND_PROACTIVE_ENVOY':
+        if (action.counterfeit) {
+          soundEngine.playPapyrusRustle();
+          soundEngine.playCylinderSeal();
+        } else {
+          soundEngine.playCylinderSeal();
+        }
+        announcement = next.diplomacy?.lastEnvoyLog ?? 'Royal envoy dispatched.';
         break;
       case 'SET_BRONZE_BATCHES':
       case 'SET_ROUTE_ORDER':
