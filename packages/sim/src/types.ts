@@ -356,6 +356,8 @@ export interface RoyalHeirState {
   auraKind: 'trade' | 'defense' | 'literacy' | 'mandate';
   status: 'court' | 'marriage_pledge' | 'leading_wall' | 'captured';
   deployedNode?: NodeId;
+  marriageRewardClaimed?: boolean;
+  lastAssignedTurn?: number;
 }
 
 export interface ActiveCourtClash {

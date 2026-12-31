@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   computeTurnForecast,
+  formatDynastySealName,
   PALACE_DECREES,
   PILLAR_META,
+  SEAL_AUTHORITY_MOTIFS,
+  SEAL_CRAFT_MOTIFS,
+  SEAL_LEGACY_MOTIFS,
+  type CustomSealConfig,
   type ResourceId,
 } from '@last-kiln/sim';
 import { useGameStore } from '../store/gameStore';
-import { getUiSprite } from '../assets/assetManifest';
+import { getUiSprite, getVerdictStampSprite } from '../assets/assetManifest';
 import { CourtAndDistrictsPanel } from './CourtAndDistrictsPanel';
 
 const HOLD_DURATION_MS = 460;
@@ -131,6 +136,8 @@ export function PalaceDecreesStage() {
   const openDismantleModal = useGameStore((s) => s.openDismantleModal);
   const [fastSealMode, setFastSealMode] = useState(false);
   const [subTab, setSubTab] = useState<'decrees' | 'court'>('decrees');
+  const [recarveOpen, setRecarveOpen] = useState(false);
+  const [draftSeal, setDraftSeal] = useState<CustomSealConfig>(game.customSeal);
 
   const forecast = computeTurnForecast(game);
   const hasPlotting = Object.values(game.ministers).some((m) => m.status === 'plotting');
@@ -206,6 +213,33 @@ export function PalaceDecreesStage() {
                 onClick={() => dispatch({ type: 'ENACT_SCRIPT_REFORM' })}
               >
                 Adopt 22-Letter Alphabet
+              </button>
+            </div>
+          )}
+
+          {!game.rituals?.sealRecarvedInEra && (
+            <div className="script-reform-banner">
+              <div>
+                <div className="decree-kicker" style={{ color: 'var(--bronze-700, #6f4c16)' }}>
+                  ROYAL SEAL BENCH • ONCE PER ERA
+                </div>
+                <strong className="display-font" style={{ fontSize: '0.94rem' }}>
+                  Current Cylinder Seal: {formatDynastySealName(game.customSeal)}
+                </strong>
+                <div style={{ fontSize: '0.74rem', color: 'var(--ink-700)' }}>
+                  Commission the royal stone-cutter to engrave fresh dynasty bonuses for this era.
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btn-open-recarve-seal"
+                className="btn-subtle"
+                onClick={() => {
+                  setDraftSeal({ ...game.customSeal });
+                  setRecarveOpen(true);
+                }}
+              >
+                Recarve Seal (1×/Era)
               </button>
             </div>
           )}
@@ -397,6 +431,101 @@ export function PalaceDecreesStage() {
         </div>
       </div>
         </>
+      )}
+
+      {recarveOpen && (
+        <div
+          className="envoy-modal-backdrop"
+          style={{ zIndex: 90, pointerEvents: 'auto' }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Recarve Royal Cylinder Seal"
+        >
+          <div className="envoy-modal-card" style={{ maxInlineSize: '740px' }}>
+            <div className="stepper-row">
+              <div>
+                <div className="decree-kicker">ROYAL STONE-CUTTER • ONCE PER ERA</div>
+                <h2 className="display-font" style={{ fontSize: '1.2rem' }}>
+                  Recarve Your Cylinder Seal
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="intercept-wheel-close"
+                aria-label="Close seal carver"
+                onClick={() => setRecarveOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="seal-carver-grid">
+              <div className="seal-band-col">
+                <span className="decree-kicker" style={{ color: '#e2a45a' }}>AUTHORITY BAND</span>
+                {SEAL_AUTHORITY_MOTIFS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    id={`btn-recarve-auth-${m.id}`}
+                    className="seal-motif-btn"
+                    aria-pressed={draftSeal.authority === m.id}
+                    onClick={() => setDraftSeal((s) => ({ ...s, authority: m.id }))}
+                  >
+                    {getVerdictStampSprite(m.sprite) && <img src={getVerdictStampSprite(m.sprite)!} alt="" />}
+                    <span><strong>{m.label}</strong><br /><span style={{ opacity: 0.85 }}>{m.bonus}</span></span>
+                  </button>
+                ))}
+              </div>
+              <div className="seal-band-col">
+                <span className="decree-kicker" style={{ color: '#e2a45a' }}>CRAFT &amp; TRADE BAND</span>
+                {SEAL_CRAFT_MOTIFS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    id={`btn-recarve-craft-${m.id}`}
+                    className="seal-motif-btn"
+                    aria-pressed={draftSeal.craft === m.id}
+                    onClick={() => setDraftSeal((s) => ({ ...s, craft: m.id }))}
+                  >
+                    {getVerdictStampSprite(m.sprite) && <img src={getVerdictStampSprite(m.sprite)!} alt="" />}
+                    <span><strong>{m.label}</strong><br /><span style={{ opacity: 0.85 }}>{m.bonus}</span></span>
+                  </button>
+                ))}
+              </div>
+              <div className="seal-band-col">
+                <span className="decree-kicker" style={{ color: '#e2a45a' }}>LEGACY BAND</span>
+                {SEAL_LEGACY_MOTIFS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    id={`btn-recarve-legacy-${m.id}`}
+                    className="seal-motif-btn"
+                    aria-pressed={draftSeal.legacy === m.id}
+                    onClick={() => setDraftSeal((s) => ({ ...s, legacy: m.id }))}
+                  >
+                    {getVerdictStampSprite(m.sprite) && <img src={getVerdictStampSprite(m.sprite)!} alt="" />}
+                    <span><strong>{m.label}</strong><br /><span style={{ opacity: 0.85 }}>{m.bonus}</span></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="stepper-row" style={{ marginBlockStart: '8px' }}>
+              <span style={{ fontSize: '0.74rem', color: 'var(--ink-700)' }}>
+                Preview: <strong>{formatDynastySealName(draftSeal)}</strong>
+              </span>
+              <button
+                type="button"
+                id="btn-confirm-recarve-seal"
+                className="btn-primary-cta"
+                onClick={() => {
+                  dispatch({ type: 'RECARVE_CYLINDER_SEAL', seal: draftSeal });
+                  setRecarveOpen(false);
+                }}
+              >
+                Engrave New Seal
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

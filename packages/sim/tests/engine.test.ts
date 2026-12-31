@@ -16,6 +16,7 @@ import {
   evaluateCounterOfferReception,
   evaluateUnlockedCuriosities,
   exportChronicleSnapshot,
+  getCounterOfferCost,
   getSuggestedRouteOrders,
   KINGDOMS,
   MINISTER_REACTIVE_BARKS,
@@ -23,6 +24,7 @@ import {
   NEIGHBOR_STATUS_CHRONICLES,
   PALACE_DECREES,
   SCENARIO_REGISTRY,
+  SEAL_LEGACY_MOTIFS,
   SEASONAL_WEATHER_CHRONICLES,
   type GameAction,
   type GameState,
@@ -1229,5 +1231,170 @@ describe('@last-kiln/sim deterministic headless engine', () => {
     expect(unlocked).toContain('cur_first_alphabet');
     expect(unlocked).toContain('cur_sanctuary_two_kings');
     expect(unlocked).toContain('cur_smuggler_cipher');
+  });
+
+  it('patches Royal Heir exploits, negative silver skim, unaffordable counter-offers, and court clash iron breakthrough', () => {
+    // 1. Royal Heir same-turn lockout, one-time marriage dowry, and recall trust penalty
+    let s = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-FIX-HEIR' });
+    const heir = s.courtIntrigue.heirs[0]!;
+    const grain0 = s.stockpile.grain;
+    const trust0 = s.nodes.hattusa.trust;
+    s = applyAction(s, {
+      type: 'DEPLOY_ROYAL_HEIR',
+      heirId: heir.id,
+      order: 'marriage_pledge',
+      targetNode: 'hattusa',
+    });
+    expect(s.stockpile.grain).toBe(grain0 + 35);
+    expect(s.nodes.hattusa.trust).toBe(Math.min(100, trust0 + 18));
+    expect(s.rivalKings.hattusa?.lastMemory).toContain(heir.name);
+
+    // Same-turn recall is blocked
+    const blockedRecall = applyAction(s, { type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'recall_court' });
+    expect(blockedRecall.courtIntrigue.heirs[0]!.status).toBe('marriage_pledge');
+
+    // Next turn recall applies trust & mandate penalty, and re-pledging later grants no second dowry
+    s.turn += 1;
+    const trustBeforeRecall = s.nodes.hattusa.trust;
+    const mandateBeforeRecall = s.legitimacy;
+    s = applyAction(s, { type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'recall_court' });
+    expect(s.nodes.hattusa.trust).toBe(Math.max(0, trustBeforeRecall - 12));
+    expect(s.legitimacy).toBe(Math.max(0, mandateBeforeRecall - 4));
+    expect(s.rivalKings.hattusa?.lastMemory).toContain('recall');
+
+    s.turn += 1;
+    const grainBeforeRepledge = s.stockpile.grain;
+    s = applyAction(s, {
+      type: 'DEPLOY_ROYAL_HEIR',
+      heirId: heir.id,
+      order: 'marriage_pledge',
+      targetNode: 'hattusa',
+    });
+    expect(s.stockpile.grain).toBe(grainBeforeRepledge);
+
+    // 2. Counter-offer rejected when player cannot afford required resource
+    const coState = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-FIX-CO' });
+    coState.stockpile.silver = 0;
+    const foreign = coState.activeDispatches.find((d) => d.senderNode !== 'palace')!;
+    expect(getCounterOfferCost('full', 'none')).toEqual({ resource: 'silver', amount: 28 });
+    const rejectedCo = applyAction(coState, {
+      type: 'SUBMIT_COUNTER_OFFER',
+      dispatchId: foreign.id,
+      quantityMode: 'full',
+      substitute: 'none',
+      condition: 'tin_road',
+    });
+    expect(rejectedCo.activeDispatches.find((d) => d.id === foreign.id)?.answeredChoiceId).toBeUndefined();
+    expect(rejectedCo.stockpile.tin).toBe(coState.stockpile.tin);
+
+    // 3. Silver clamped at >= 0 when Smuggler corruption skim runs with 0 tariffs
+    let neg = createInitialState({ kingdomId: 'hattusa', mode: 'slice_6y', seed: 'KILN-FIX-NEG' });
+    neg.stockpile.silver = 0;
+    neg.smugglersCove.harborCorruption = 50;
+    neg.pillars.diplomacy.tier = 1;
+    neg.phase = 'seasons_reckoning';
+    neg.activeCrisis = null;
+    neg = applyAction(neg, { type: 'FIRE_KILN' });
+    expect(neg.stockpile.silver).toBeGreaterThanOrEqual(0);
+
+    // 4. RESOLVE_COURT_CLASH unlocks early Iron Age when ironPips reaches 12
+    let clashState = createInitialState({ kingdomId: 'hattusa', mode: 'slice_6y', seed: 'KILN-FIX-CLASH' });
+    clashState.ironPips = 11;
+    clashState.ironStage = 'none';
+    clashState.courtIntrigue.activeClash = {
+      id: 'clash_iron_monopoly',
+      title: 'Iron Monopoly Clash',
+      ministerA: 'foundryman',
+      ministerB: 'steward',
+      body: 'Test clash body',
+      labelA: 'Back Foundryman',
+      labelB: 'Back Steward',
+      compromiseCostSilver: 30,
+    };
+    clashState = applyAction(clashState, { type: 'RESOLVE_COURT_CLASH', choice: 'back_a' });
+    expect(clashState.ironPips).toBe(12);
+    expect(clashState.ironStage).toBe('early');
+  });
+
+  it('wires lions, open_gate, scroll_stylus label, watch_scribe auto-proof, rival memories, and distinct witness claims', () => {
+    // 1. Scroll & Stylus label matches +2/season effect
+    const scrollMeta = SEAL_LEGACY_MOTIFS.find((m) => m.id === 'scroll_stylus')!;
+    expect(scrollMeta.bonus).toContain('+2');
+
+    // 2. Twin Lions adds +5 extra wall repair integrity
+    let lions = createInitialState({
+      kingdomId: 'ugarit',
+      mode: 'slice_6y',
+      seed: 'KILN-FIX-LIONS',
+      customSeal: { authority: 'lions', craft: 'scales', legacy: 'open_gate' },
+    });
+    lions.citadelIntegrity = 50;
+    lions.stockpile.timber = 60;
+    lions.allocations.repairWalls = true;
+    lions.phase = 'seasons_reckoning';
+    lions.activeCrisis = null;
+    lions = applyAction(lions, { type: 'FIRE_KILN' });
+    expect(lions.citadelIntegrity).toBe(68); // +13 base + 5 Twin Lions
+
+    // 3. Open City Gate reduces refugee camp grain cost (20 vs 30) and boosts Mandate (+10 vs +6)
+    const campOpen = createInitialState({
+      kingdomId: 'ugarit',
+      mode: 'slice_6y',
+      seed: 'KILN-FIX-GATE',
+      customSeal: { authority: 'baal', craft: 'scales', legacy: 'open_gate' },
+    });
+    campOpen.phase = 'relief_map';
+    campOpen.stockpile.grain = 100;
+    campOpen.legitimacy = 50;
+    campOpen.warTable.refugeeCamp = {
+      id: 'camp-gate',
+      originNode: 'mycenae',
+      originName: 'Mycenae',
+      families: 50,
+      arrivedTurn: 1,
+    };
+    const resCamp = applyAction(campOpen, { type: 'RESOLVE_REFUGEE_CAMP', choice: 'open_gate' });
+    expect(resCamp.stockpile.grain).toBe(80);
+    expect(resCamp.legitimacy).toBe(60);
+
+    // 4. watch_scribe discounts intercept_note to 12S and auto-upgrades to intercepted next season
+    let spy = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-FIX-SPY' });
+    spy.ministers.steward.status = 'plotting';
+    spy.ministers.steward.loyalty = 20;
+    spy = applyAction(spy, { type: 'INVESTIGATE_MINISTER', ministerId: 'steward', method: 'watch_scribe' });
+    expect(spy.courtIntrigue.ministerEvidence.steward).toBe('watched');
+
+    const sBeforeNote = spy.stockpile.silver;
+    const noted = applyAction(spy, { type: 'INVESTIGATE_MINISTER', ministerId: 'steward', method: 'intercept_note' });
+    expect(noted.stockpile.silver).toBe(sBeforeNote - 12);
+    expect(noted.courtIntrigue.ministerEvidence.steward).toBe('intercepted');
+
+    spy.phase = 'seasons_reckoning';
+    spy.activeCrisis = null;
+    spy = applyAction(spy, { type: 'FIRE_KILN' });
+    expect(spy.courtIntrigue.ministerEvidence.steward).toBe('intercepted');
+
+    // 5. Conflicting witnesses always have distinct rumor claims
+    let wit = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-FIX-WIT' });
+    wit.pillars.literacy.tier = 2;
+    wit.phase = 'seasons_reckoning';
+    wit.activeCrisis = null;
+    wit = applyAction(wit, { type: 'FIRE_KILN' });
+    expect(wit.courtIntrigue.witnessPairs.length).toBeGreaterThanOrEqual(1);
+    for (const wp of wit.courtIntrigue.witnessPairs) {
+      expect(wp.witnessA.claim).not.toBe(wp.witnessB.claim);
+    }
+
+    // 6. Rival king memory updates after proactive envoy
+    let env = createInitialState({ kingdomId: 'ugarit', mode: 'slice_6y', seed: 'KILN-FIX-ENV' });
+    env.phase = 'relief_map';
+    env.stockpile.silver = 100;
+    env = applyAction(env, {
+      type: 'SEND_PROACTIVE_ENVOY',
+      targetNode: 'hattusa',
+      purpose: 'raider_warning',
+      counterfeit: false,
+    });
+    expect(env.rivalKings.hattusa?.lastMemory).toContain('warning');
   });
 });

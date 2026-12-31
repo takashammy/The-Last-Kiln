@@ -41,7 +41,7 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
     if (bot === 'iron_pivot' && s.ironPips < 12 && s.stockpile.timber >= 45 && s.stockpile.silver >= 30) {
       s = applyAction(s, { type: 'TOGGLE_IRON_BLOOMERY', enabled: true });
     }
-    if (bot === 'exodus' && s.exodusArks < 4 && s.stockpile.timber >= 60 && s.stockpile.silver >= 45 && s.stockpile.bronze >= 10) {
+    if (bot === 'exodus' && s.exodusArks < 4 && s.stockpile.timber >= 42 && s.stockpile.silver >= 36 && s.stockpile.bronze >= 8) {
       s = applyAction(s, { type: 'TOGGLE_EXODUS_ARK', enabled: true });
     }
 
@@ -73,6 +73,13 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
     for (const route of Object.values(s.routes)) {
       const orders = getSuggestedRouteOrders(s, route);
       if (orders.length === 0) continue;
+      if (bot === 'exodus' && s.stockpile.timber < 55) {
+        const timberImport = orders.find((o) => o.receiveResource === 'timber');
+        if (timberImport && s.stockpile[timberImport.sendResource] >= timberImport.sendAmount + 20) {
+          s = applyAction(s, { type: 'SET_ROUTE_ORDER', routeId: route.id, order: timberImport });
+          break;
+        }
+      }
       if (s.stockpile.grain < 180) {
         const grainImport = orders.find((o) => o.receiveResource === 'grain');
         if (grainImport && s.stockpile[grainImport.sendResource] >= grainImport.sendAmount + 20) {
@@ -133,6 +140,14 @@ function runBotTurn(state: GameState, bot: BotArchetype): GameState {
       !s.signedDecreesThisTurn.includes('ugarit_crossroads_brokerage')
     ) {
       s = applyAction(s, { type: 'ENACT_DECREE', decreeId: 'ugarit_crossroads_brokerage' });
+    }
+    if (
+      bot === 'iron_pivot' &&
+      s.pillars.literacy.tier <= 2 &&
+      s.turn >= 8 &&
+      s.writingScript !== 'alphabet'
+    ) {
+      s = applyAction(s, { type: 'ENACT_SCRIPT_REFORM' });
     }
     if (
       bot === 'iron_pivot' &&

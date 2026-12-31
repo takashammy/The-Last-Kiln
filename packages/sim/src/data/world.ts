@@ -173,7 +173,7 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
       tin: 9,
       timber: 125,
       silver: 320,
-      bronze: 34,
+      bronze: 42,
     },
     startingPillars: {
       metallurgy: 3,
@@ -182,7 +182,7 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
       agriculture: 3,
       diplomacy: 4,
     },
-    startingGalleys: 3,
+    startingGalleys: 4,
     startingChariots: 2,
     startingScribes: 22,
     startingIronPips: 1,
@@ -201,11 +201,11 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     uniqueMechanicTitle: 'Anatolian Iron Smiths',
     uniqueMechanicDesc: 'Starts at 4/12 Iron Pips; Bloomery research costs 25% less timber and bronze chariots hit harder.',
     startingStockpile: {
-      grain: 310,
+      grain: 360,
       copper: 80,
       tin: 7,
       timber: 150,
-      silver: 220,
+      silver: 260,
       bronze: 46,
     },
     startingPillars: {
@@ -219,8 +219,8 @@ const RAW_KINGDOMS: Record<KingdomId, KingdomDefinition> = {
     startingChariots: 5,
     startingScribes: 16,
     startingIronPips: 4,
-    baseHarvestGrain: 205,
-    basePopulationGrainUpkeep: 96,
+    baseHarvestGrain: 250,
+    basePopulationGrainUpkeep: 88,
   },
   egypt: {
     id: 'egypt',

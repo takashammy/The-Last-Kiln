@@ -37,6 +37,9 @@ export function ReliefMapStage() {
   const activeMapToken = useGameStore((s) => s.activeMapToken);
   const setActiveMapToken = useGameStore((s) => s.setActiveMapToken);
   const setDraggingMapToken = useGameStore((s) => s.setDraggingMapToken);
+  const archivistClarity = useGameStore((s) => s.archivistClarity);
+  const focusLens = game.courtIntrigue?.scribeFocusLens ?? 'ledger';
+  const chartsClear = game.pillars.literacy.tier >= 3 || archivistClarity || focusLens === 'charts';
   const [subTab, setSubTab] = useState<'map' | 'court'>('map');
   const [dockExpanded, setDockExpanded] = useState(false);
   const [envoyOpen, setEnvoyOpen] = useState(false);
@@ -179,7 +182,16 @@ export function ReliefMapStage() {
                     {activeRoute.kind === 'sea' ? 'Sea Lane' : 'Overland Road'} ({activeRoute.transitTurns}T)
                     {usable && (
                       <>
-                        {' '}• Risk: <strong className="tabular">{piracyPct}%</strong>
+                        {' '}• Risk:{' '}
+                        <strong className="tabular">
+                          {chartsClear
+                            ? `${piracyPct}%${game.pillars.literacy.tier <= 2 && focusLens === 'charts' ? ' (Charts)' : ''}`
+                            : piracyPct >= 35
+                              ? 'Perilous'
+                              : piracyPct >= 18
+                                ? 'Moderate'
+                                : 'Low'}
+                        </strong>
                       </>
                     )}
                   </div>

@@ -26,6 +26,7 @@ export function ExcavationTrenchView({ onComplete }: { onComplete: () => void })
   const report = game.epilogue;
   const tablets = (report?.tablets ?? []).slice(0, 4);
   const ashTexture = getUiSprite('excavation_trench_ash');
+  const brushCursor = getUiSprite('excavation_brush_cursor');
   const votiveSprite = getVerdictStampSprite('relic_melted_votive');
   const sealSprite = getVerdictStampSprite(`motif_${game.customSeal?.authority ?? 'baal'}`);
 
@@ -150,8 +151,18 @@ export function ExcavationTrenchView({ onComplete }: { onComplete: () => void })
           <h1 className="display-font" style={{ fontSize: '1.65rem', color: '#fbf2de' }}>
             Sweep the Ash Horizon
           </h1>
-          <p style={{ fontSize: '0.88rem', color: '#dfd0b4' }}>
-            Drag your horsehair brush across the 3,000-year ash layer to uncover your baked tablets, custom seal, and votives ({revealedIds.length}/{relics.length} uncovered).
+          <p style={{ fontSize: '0.88rem', color: '#dfd0b4', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {brushCursor && (
+              <img
+                src={brushCursor}
+                alt=""
+                aria-hidden="true"
+                style={{ inlineSize: '22px', blockSize: '22px', objectFit: 'contain', flexShrink: 0 }}
+              />
+            )}
+            <span>
+              Drag your horsehair brush across the 3,000-year ash layer to uncover your baked tablets, custom seal, and votives ({revealedIds.length}/{relics.length} uncovered).
+            </span>
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -205,6 +216,7 @@ export function ExcavationTrenchView({ onComplete }: { onComplete: () => void })
           width={960}
           height={460}
           className="trench-ash-canvas"
+          style={{ cursor: brushCursor ? `url("${brushCursor}") 8 8, crosshair` : 'crosshair' }}
           onPointerDown={(e) => {
             brushingRef.current = true;
             brushAt(e.clientX, e.clientY);

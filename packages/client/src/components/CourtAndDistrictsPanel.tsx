@@ -37,6 +37,9 @@ const DISTRICT_SIGILS: Record<DistrictId, string> = {
 export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
   const game = useGameStore((s) => s.game);
   const dispatch = useGameStore((s) => s.dispatch);
+  const archivistClarity = useGameStore((s) => s.archivistClarity);
+  const focusLens = game.courtIntrigue?.scribeFocusLens ?? 'ledger';
+  const courtClear = game.pillars.literacy.tier >= 3 || archivistClarity || focusLens === 'court';
 
   const canAffordFortify =
     game.stockpile.timber >= DISTRICT_FORTIFY_COST.timber &&
@@ -242,22 +245,22 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
             return (
               <article key={id} className="minister-card" data-status={m.status}>
                 <div>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBlockEnd: '6px' }}>
-                    <div className="minister-coin-frame" data-status={m.status} aria-hidden="true">
-                      {portraitSprite ? (
-                        <img src={portraitSprite} alt="" />
-                      ) : (
-                        <span className="display-font">{initials}</span>
-                      )}
-                    </div>
-                    <div style={{ flex: 1, minInlineSize: 0 }}>
-                      <div className="stepper-row" style={{ marginBlockEnd: '2px' }}>
-                        <span className="decree-kicker">{m.title}</span>
-                        <span className="status-chip" data-status={m.status}>
-                          {m.status.toUpperCase()}
-                        </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'center', textAlign: 'center', marginBlockEnd: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '4px' }}>
+                      <div className="minister-coin-frame" data-status={m.status} aria-hidden="true" style={{ inlineSize: '42px', blockSize: '42px', flexShrink: 0 }}>
+                        {portraitSprite ? (
+                          <img src={portraitSprite} alt="" />
+                        ) : (
+                          <span className="display-font">{initials}</span>
+                        )}
                       </div>
-                      <h3 className="display-font" style={{ fontSize: '0.96rem' }}>{m.name}</h3>
+                      <span className="status-chip" data-status={m.status} style={{ fontSize: '0.56rem', padding: '1px 5px', flexShrink: 0 }}>
+                        {m.status.toUpperCase()}
+                      </span>
+                    </div>
+                    <div style={{ width: '100%', minInlineSize: 0, textAlign: 'left' }}>
+                      <div className="decree-kicker" style={{ fontSize: '0.56rem', lineHeight: 1.15 }}>{m.title}</div>
+                      <h3 className="display-font" style={{ fontSize: '0.86rem', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{m.name}</h3>
                     </div>
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
@@ -292,7 +295,15 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                     <div>
                       <div className="stepper-row" style={{ fontSize: '0.72rem', marginBlockEnd: '3px' }}>
                         <span>Loyalty</span>
-                        <span className="tabular">{m.loyalty}%</span>
+                        <span className="tabular">
+                          {courtClear
+                            ? `${m.loyalty}%`
+                            : m.loyalty >= 65
+                              ? 'Steadfast'
+                              : m.loyalty >= 40
+                                ? 'Restless'
+                                : 'Scheming'}
+                        </span>
                       </div>
                       <div className="stability-bar-track" aria-hidden="true">
                         <div
@@ -303,12 +314,12 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '4px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                       <button
                         type="button"
                         id={`btn-favor-${id}`}
                         className="btn-subtle"
-                        style={{ padding: '3px 6px', fontSize: '0.64rem', minInlineSize: 0 }}
+                        style={{ flex: '1 1 82px', padding: '3px 6px', fontSize: '0.62rem', minInlineSize: 0 }}
                         title={`Grant Favor (-${MINISTER_FAVOR_COST_SILVER} Silver, +24% Loyalty)`}
                         disabled={!canAffordFavor || m.loyalty >= 100}
                         onClick={() => dispatch({ type: 'GRANT_MINISTER_FAVOR', ministerId: id })}
@@ -319,7 +330,7 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                         type="button"
                         id={`btn-exile-${id}`}
                         className="btn-dismantle"
-                        style={{ padding: '3px 7px', fontSize: '0.62rem' }}
+                        style={{ flex: '0 0 auto', padding: '3px 7px', fontSize: '0.62rem' }}
                         title="Exile minister (-10 Legitimacy, stops conspiracy)"
                         onClick={() => dispatch({ type: 'EXILE_MINISTER', ministerId: id })}
                       >
@@ -329,6 +340,7 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
 
                     {m.status === 'plotting' && (() => {
                       const ev = game.courtIntrigue?.ministerEvidence?.[id] ?? 'none';
+                      const noteCost = ev === 'watched' ? 12 : 25;
                       return (
                         <div className="conspiracy-hunt-strip">
                           <span className="decree-kicker" style={{ fontSize: '0.58rem' }}>
@@ -339,6 +351,8 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                               type="button"
                               id={`btn-hunt-watch-${id}`}
                               className="clay-edit-btn clay-scrape-btn"
+                              disabled={ev !== 'none'}
+                              title="Free: assigns a scribe to watch this minister — gathers trial proof automatically next season & cuts immediate Note cost to 12 Silver"
                               onClick={() => dispatch({ type: 'INVESTIGATE_MINISTER', ministerId: id, method: 'watch_scribe' })}
                             >
                               Watch
@@ -347,10 +361,11 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                               type="button"
                               id={`btn-hunt-intercept-${id}`}
                               className="clay-edit-btn clay-prop-btn"
-                              disabled={game.stockpile.silver < 25 || ev === 'intercepted'}
+                              disabled={game.stockpile.silver < noteCost || ev === 'intercepted'}
+                              title={ev === 'watched' ? 'Discounted by your watchful scribe!' : 'Immediate proof before public trial'}
                               onClick={() => dispatch({ type: 'INVESTIGATE_MINISTER', ministerId: id, method: 'intercept_note' })}
                             >
-                              Note (-25S)
+                              Note (-{noteCost}S)
                             </button>
                             <button
                               type="button"
@@ -378,7 +393,7 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
           <div>
             <h2 className="panel-title">Royal Household &amp; Heirs (3 Bloodline Figures)</h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Keep heirs in court for passive auras, deploy them to lead outer walls (+9 Defense), or pledge a marriage to stabilize an ally.
+              Keep heirs in court for passive auras, deploy them to lead outer walls (+9 Defense), or pledge a marriage to stabilize an ally (1 order/season).
             </p>
           </div>
           {getVerdictStampSprite('heir_crest_royal') && (
@@ -393,6 +408,7 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
         <div className="heir-strip-grid">
           {(game.courtIntrigue?.heirs ?? []).map((heir) => {
             const firstAlly = Object.values(game.nodes).find((n) => !n.isPlayer && n.status !== 'fallen');
+            const lockedThisTurn = heir.lastAssignedTurn === game.turn;
             return (
               <article key={heir.id} className="heir-card" data-status={heir.status}>
                 <div className="stepper-row">
@@ -404,45 +420,58 @@ export function CourtAndDistrictsPanel({ mode }: { mode: 'map' | 'decrees' }) {
                 <div style={{ fontSize: '0.7rem', color: 'var(--clay-baked)', fontWeight: 600 }}>{heir.title}</div>
                 <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>{heir.auraSummary}</p>
                 {heir.status !== 'captured' && (
-                  <div className="heir-actions">
-                    <button
-                      type="button"
-                      className="btn-subtle"
-                      style={{ fontSize: '0.62rem', padding: '3px 7px' }}
-                      disabled={heir.status === 'leading_wall'}
-                      onClick={() => dispatch({ type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'lead_wall' })}
-                    >
-                      Lead Wall
-                    </button>
-                    {firstAlly && (
+                  <>
+                    <div className="heir-actions">
                       <button
                         type="button"
                         className="btn-subtle"
                         style={{ fontSize: '0.62rem', padding: '3px 7px' }}
-                        disabled={heir.status === 'marriage_pledge'}
-                        onClick={() =>
-                          dispatch({
-                            type: 'DEPLOY_ROYAL_HEIR',
-                            heirId: heir.id,
-                            order: 'marriage_pledge',
-                            targetNode: firstAlly.id,
-                          })
-                        }
+                        disabled={lockedThisTurn || heir.status === 'leading_wall'}
+                        onClick={() => dispatch({ type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'lead_wall' })}
                       >
-                        Pledge ({firstAlly.name})
+                        Lead Wall
                       </button>
+                      {firstAlly && (
+                        <button
+                          type="button"
+                          className="btn-subtle"
+                          style={{ fontSize: '0.62rem', padding: '3px 7px' }}
+                          disabled={lockedThisTurn || heir.status === 'marriage_pledge'}
+                          onClick={() =>
+                            dispatch({
+                              type: 'DEPLOY_ROYAL_HEIR',
+                              heirId: heir.id,
+                              order: 'marriage_pledge',
+                              targetNode: firstAlly.id,
+                            })
+                          }
+                        >
+                          Pledge ({firstAlly.name})
+                        </button>
+                      )}
+                      {heir.status !== 'court' && (
+                        <button
+                          type="button"
+                          className="btn-subtle"
+                          style={{ fontSize: '0.62rem', padding: '3px 7px' }}
+                          disabled={lockedThisTurn}
+                          title={
+                            heir.status === 'marriage_pledge'
+                              ? 'Recalling from a marriage pact costs -12 Trust, -4 Mandate'
+                              : 'Recall heir to court'
+                          }
+                          onClick={() => dispatch({ type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'recall_court' })}
+                        >
+                          Recall
+                        </button>
+                      )}
+                    </div>
+                    {lockedThisTurn && (
+                      <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                        Orders issued this season
+                      </div>
                     )}
-                    {heir.status !== 'court' && (
-                      <button
-                        type="button"
-                        className="btn-subtle"
-                        style={{ fontSize: '0.62rem', padding: '3px 7px' }}
-                        onClick={() => dispatch({ type: 'DEPLOY_ROYAL_HEIR', heirId: heir.id, order: 'recall_court' })}
-                      >
-                        Recall
-                      </button>
-                    )}
-                  </div>
+                  </>
                 )}
               </article>
             );

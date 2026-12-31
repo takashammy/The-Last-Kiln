@@ -64,7 +64,6 @@ import type {
   GameState,
   GhostDynastyEcho,
   KingdomId,
-  MinisterId,
   NodeId,
   OmenId,
   PillarId,
@@ -74,7 +73,6 @@ import type {
   ResourceId,
   SeaPeoplesGroup,
   Season,
-  TradeRouteId,
   TurnAllocations,
 } from './types.js';
 
@@ -498,6 +496,19 @@ function recordTablet(
     damaged: tier <= 2,
     category,
   });
+}
+
+function recordRivalMemory(
+  state: GameState,
+  nodeId: NodeId,
+  memory: string,
+  oath?: 'honored' | 'broken',
+): void {
+  const rk = state.rivalKings?.[nodeId];
+  if (!rk) return;
+  rk.lastMemory = memory;
+  if (oath === 'honored') rk.oathsHonored += 1;
+  else if (oath === 'broken') rk.oathsBroken += 1;
 }
 
 function applyPillarStabilityDelta(state: GameState, pid: PillarId, delta: number): void {
@@ -972,8 +983,11 @@ function advanceSeasonAndDominoes(state: GameState): void {
   // Wall repairs & Exodus Ark
   if (state.allocations.repairWalls && state.stockpile.timber >= WALL_REPAIR_TIMBER) {
     state.stockpile.timber -= WALL_REPAIR_TIMBER;
-    state.citadelIntegrity = clamp(state.citadelIntegrity + WALL_REPAIR_GAIN, 0, 100);
-    state.turnEventsLog.push(`Citadel bastions mended (+${WALL_REPAIR_GAIN} Integrity).`);
+    const repairGain = WALL_REPAIR_GAIN + (state.customSeal?.authority === 'lions' ? 5 : 0);
+    state.citadelIntegrity = clamp(state.citadelIntegrity + repairGain, 0, 100);
+    state.turnEventsLog.push(
+      `Citadel bastions mended (+${repairGain} Integrity${state.customSeal?.authority === 'lions' ? '; Twin Lions seal bonus' : ''}).`,
+    );
   }
 
   if (state.allocations.buildExodusArk && state.exodusArks < 4) {
@@ -1023,6 +1037,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
         const sentAmt = Math.round(order.sendAmount * deliveryFactor);
         state.nodes[partnerId].stability = clamp(state.nodes[partnerId].stability + Math.round(sentAmt / 6), 0, 100);
         state.nodes[partnerId].trust = clamp(state.nodes[partnerId].trust + 12, 0, 100);
+        recordRivalMemory(state, partnerId, 'Received emergency grain aid.', 'honored');
         for (const ob of state.pendingObligations) {
           if (!ob.fulfilled && ob.targetNode === partnerId && ob.resource === order.sendResource) {
             ob.fulfilled = true;
@@ -1079,7 +1094,10 @@ function advanceSeasonAndDominoes(state: GameState): void {
       (h) => h.status === 'court' && h.auraKind === 'trade',
     ).length * 6;
   const corruptionSkim = (state.smugglersCove?.harborCorruption ?? 0) >= 40 ? 6 : 0;
-  state.stockpile.silver += tariffIncome + envoyBonus + heirTradeBonus - corruptionSkim;
+  state.stockpile.silver = Math.max(
+    0,
+    state.stockpile.silver + tariffIncome + envoyBonus + heirTradeBonus - corruptionSkim,
+  );
 
   if (state.season === 'harvest') {
     const drought = getDroughtSeverity(state);
@@ -1190,6 +1208,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
       state.nodes[ob.targetNode].trust = clamp(state.nodes[ob.targetNode].trust - 22, 0, 100);
       state.nodes[ob.targetNode].stability = clamp(state.nodes[ob.targetNode].stability - 15, 0, 100);
       state.turnEventsLog.push(`BROKEN OATH: Failed to deliver ${ob.label}!`);
+      recordRivalMemory(state, ob.targetNode, 'Broke a sworn treaty oath.', 'broken');
       recordTablet(
         state,
         `Broken Treaty With ${state.nodes[ob.targetNode].name}`,
@@ -1237,6 +1256,7 @@ function advanceSeasonAndDominoes(state: GameState): void {
       node.status = 'fallen';
       node.fallenTurn = state.turn;
       state.globalCollapseIndex = clamp(state.globalCollapseIndex + 16, 0, 100);
+      recordRivalMemory(state, node.id, 'Fled the ash of their fallen capital.');
       const chron = getNeighborTransitionChronicle(node.id, 'fallen');
       state.turnEventsLog.push(chron.log);
       recordTablet(
@@ -1385,6 +1405,15 @@ function advanceSeasonAndDominoes(state: GameState): void {
     state.diplomacy.counterOfferUsedDispatchIds = [];
   }
   if (state.courtIntrigue) {
+    // Watchful scribes gather written trial proof on plotting ministers by next season
+    for (const m of Object.values(state.ministers)) {
+      if (m.status === 'plotting' && state.courtIntrigue.ministerEvidence[m.id] === 'watched') {
+        state.courtIntrigue.ministerEvidence[m.id] = 'intercepted';
+        state.turnEventsLog.push(
+          `Watchful scribe caught ${m.name} passing a coded clay note — ready for public trial!`,
+        );
+      }
+    }
     // Passive royal heir court auras
     for (const heir of state.courtIntrigue.heirs) {
       if (heir.status === 'court') {
@@ -1549,8 +1578,11 @@ function advanceSeasonAndDominoes(state: GameState): void {
   if (state.mode === 'grand_24y' && state.turn === 49 && state.era === 'bronze_collapse') {
     state.era = 'iron_rebirth';
     state.globalCollapseIndex = Math.max(40, state.globalCollapseIndex - 10);
+    if (state.rituals) {
+      state.rituals.sealRecarvedInEra = false;
+    }
     state.turnEventsLog.push(
-      'ACT IV: THE IRON REBIRTH — You endured the 12-Year Collapse! Upward Rebirth Projects are now unlocked.',
+      'ACT IV: THE IRON REBIRTH — You endured the 12-Year Collapse! Upward Rebirth Projects are now unlocked (royal seal may be recarved).',
     );
     recordTablet(
       state,
@@ -1569,7 +1601,8 @@ function advanceSeasonAndDominoes(state: GameState): void {
     const firstDisp = state.activeDispatches[0]!;
     const [rumorA, p1] = pick(state.prng, CONFLICTING_WITNESS_RUMORS);
     state.prng = p1;
-    const [rumorB, p2] = pick(state.prng, CONFLICTING_WITNESS_RUMORS);
+    const altRumors = CONFLICTING_WITNESS_RUMORS.filter((r) => r !== rumorA);
+    const [rumorB, p2] = pick(state.prng, altRumors.length > 0 ? altRumors : CONFLICTING_WITNESS_RUMORS);
     state.prng = p2;
     const [realSide, p3] = pick(state.prng, ['a', 'b'] as const);
     state.prng = p3;
@@ -1585,6 +1618,17 @@ function advanceSeasonAndDominoes(state: GameState): void {
   if (forecast.warnings.length > 0 && state.turnEventsLog.length > 10) {
     state.turnEventsLog = state.turnEventsLog.slice(-8);
   }
+}
+
+export function getCounterOfferCost(
+  quantityMode: CounterOfferQuantity,
+  substitute: CounterOfferSubstitute,
+): { resource: ResourceId; amount: number } {
+  const mult = quantityMode === 'half' ? 0.5 : 1;
+  if (substitute === 'copper') return { resource: 'copper', amount: Math.round(14 * mult) };
+  if (substitute === 'timber') return { resource: 'timber', amount: Math.round(24 * mult) };
+  if (substitute === 'bronze') return { resource: 'bronze', amount: Math.round(8 * mult) };
+  return { resource: 'silver', amount: Math.round(28 * mult) };
 }
 
 export function evaluateCounterOfferReception(
@@ -1718,6 +1762,23 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         recordTablet(state, disp.title, eff.archiveQuote, 'dispatch');
       }
 
+      if (disp.senderNode !== 'palace') {
+        const memory =
+          choice.tone === 'aid'
+            ? 'Honored our urgent plea with royal aid.'
+            : choice.tone === 'bargain'
+              ? 'Struck a hard bargain at the archive table.'
+              : choice.tone === 'refuse'
+                ? 'Turned away our couriers empty-handed.'
+                : `Answered our clay tablet in season ${state.turn}.`;
+        recordRivalMemory(
+          state,
+          disp.senderNode,
+          memory,
+          choice.tone === 'aid' ? 'honored' : choice.tone === 'refuse' ? 'broken' : undefined,
+        );
+      }
+
       state.turnEventsLog.push(`Stamped reply to "${disp.title}": ${choice.label}.`);
       return state;
     }
@@ -1726,6 +1787,9 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       if (state.phase !== 'kiln_desk') return prevState;
       const disp = state.activeDispatches.find((d) => d.id === action.dispatchId);
       if (!disp || disp.answeredChoiceId || disp.senderNode === 'palace') return prevState;
+
+      const cost = getCounterOfferCost(action.quantityMode, action.substitute);
+      if (state.stockpile[cost.resource] < cost.amount) return prevState;
 
       const senderNode = state.nodes[disp.senderNode];
       const evalRes = evaluateCounterOfferReception(
@@ -1736,21 +1800,8 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         action.condition,
       );
 
-      // Payment according to substitute & quantity
-      const mult = action.quantityMode === 'half' ? 0.5 : 1;
-      if (action.substitute === 'copper') {
-        const amt = Math.round(14 * mult);
-        state.stockpile.copper = Math.max(0, state.stockpile.copper - amt);
-      } else if (action.substitute === 'timber') {
-        const amt = Math.round(24 * mult);
-        state.stockpile.timber = Math.max(0, state.stockpile.timber - amt);
-      } else if (action.substitute === 'bronze') {
-        const amt = Math.round(8 * mult);
-        state.stockpile.bronze = Math.max(0, state.stockpile.bronze - amt);
-      } else {
-        const amt = Math.round(28 * mult);
-        state.stockpile.silver = Math.max(0, state.stockpile.silver - amt);
-      }
+      // Payment according to substitute & quantity (affordability verified above)
+      state.stockpile[cost.resource] -= cost.amount;
 
       const [accepted, nextPrng] = chance(state.prng, evalRes.acceptChance / 100);
       state.prng = nextPrng;
@@ -1773,6 +1824,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           senderNode.trust = clamp(senderNode.trust + 8, 0, 100);
           condNote = 'royal oath renewed (+8 Trust)';
         }
+        recordRivalMemory(state, senderNode.id, 'Accepted our revised counter-offer.', 'honored');
         recordTablet(
           state,
           `Counter-Offer Accepted: ${disp.title}`,
@@ -1785,6 +1837,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       } else {
         senderNode.trust = clamp(senderNode.trust - 8, 0, 100);
         state.legitimacy = clamp(state.legitimacy - 4, 0, 100);
+        recordRivalMemory(state, senderNode.id, 'Resented our pared-down counter-offer.');
         recordTablet(
           state,
           `Counter-Offer Rejected: ${disp.title}`,
@@ -1822,6 +1875,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           state.diplomacy.lastEnvoyLog = `${target.name} opened its quay stores (+50 Grain).`;
         }
         target.trust = clamp(target.trust + (usingCounterfeit ? 0 : 4), 0, 100);
+        recordRivalMemory(state, target.id, 'Answered our emergency envoy plea for supplies.');
       } else if (action.purpose === 'raider_warning') {
         if (forgeSurcharge > 0 && state.stockpile.silver < forgeSurcharge) return prevState;
         state.stockpile.silver -= forgeSurcharge;
@@ -1829,6 +1883,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         target.stability = clamp(target.stability + 8, 0, 100);
         state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
         state.diplomacy.lastEnvoyLog = `Shared raider charts with ${target.name} (+10 Trust, +8 Stability).`;
+        recordRivalMemory(state, target.id, 'Grateful for our shared raider warning charts.', 'honored');
       } else if (action.purpose === 'redirect_raiders') {
         if (state.stockpile.silver < 40 + forgeSurcharge) return prevState;
         state.stockpile.silver -= 40 + forgeSurcharge;
@@ -1846,6 +1901,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         state.diplomacy.lastEnvoyLog = incoming
           ? `Raider scouts steered toward ${target.name} (next fleet weakened & delayed).`
           : `False harbor charts planted along ${target.name}'s coast.`;
+        recordRivalMemory(state, target.id, 'Rumors blame your scouts for recent raiders.');
       } else if (action.purpose === 'dynastic_marriage') {
         if (state.stockpile.silver < 45 + forgeSurcharge) return prevState;
         state.stockpile.silver -= 45 + forgeSurcharge;
@@ -1856,6 +1912,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           state.narrativeFlags.push('royal_marriage_pact');
         }
         state.diplomacy.lastEnvoyLog = `Sealed a dynastic marriage pact with ${target.name} (+14 Trust, +8 Mandate).`;
+        recordRivalMemory(state, target.id, 'Joined in a royal dynastic marriage pact.', 'honored');
       }
 
       // Counterfeit Seal exposure check (Whisper Network)
@@ -1874,11 +1931,23 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         if (exposed) {
           state.diplomacy.forgeriesExposed += 1;
           target.trust = clamp(target.trust - 16, 0, 100);
+          recordRivalMemory(
+            state,
+            target.id,
+            'Furious after exposing our counterfeit cylinder seal!',
+            'broken',
+          );
           if (action.spoofSender && state.nodes[action.spoofSender]) {
             state.nodes[action.spoofSender].trust = clamp(
               state.nodes[action.spoofSender].trust - 14,
               0,
               100,
+            );
+            recordRivalMemory(
+              state,
+              action.spoofSender,
+              'Outraged that we forged their royal cylinder seal!',
+              'broken',
             );
           }
           state.legitimacy = clamp(state.legitimacy - 10, 0, 100);
@@ -2030,9 +2099,12 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       if (!camp) return prevState;
 
       if (action.choice === 'open_gate') {
-        state.stockpile.grain = Math.max(0, state.stockpile.grain - 30);
+        const hasOpenGate = state.customSeal?.legacy === 'open_gate';
+        const grainCost = hasOpenGate ? 20 : 30;
+        const mandateGain = hasOpenGate ? 10 : 6;
+        state.stockpile.grain = Math.max(0, state.stockpile.grain - grainCost);
         state.refugeesSaved += camp.families;
-        state.legitimacy = clamp(state.legitimacy + 6, 0, 100);
+        state.legitimacy = clamp(state.legitimacy + mandateGain, 0, 100);
         applyPillarStabilityDelta(state, 'metallurgy', 4);
         if (state.ironPips < 12) {
           state.ironPips = clamp(state.ironPips + 1, 0, 12);
@@ -2044,7 +2116,7 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           state.narrativeFlags.push('refugee_camp_welcomed');
         }
         state.turnEventsLog.push(
-          `Opened inner gates to ${camp.families} families from ${camp.originName} (-30 Grain, +6 Mandate, +4 Metallurgy, +1 Iron Progress).`,
+          `Opened inner gates to ${camp.families} families from ${camp.originName} (-${grainCost} Grain, +${mandateGain} Mandate, +4 Metallurgy, +1 Iron Progress${hasOpenGate ? '; Open City Gate bonus' : ''}).`,
         );
       } else if (action.choice === 'levy_militia') {
         state.citadelIntegrity = clamp(state.citadelIntegrity + 12, 0, 100);
@@ -2450,16 +2522,20 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
           applyPillarStabilityDelta(state, 'maritime', -18);
           crisis.outcomeText = `Harbor chains held the inner palace (-${dmg} Walls), though outer dockside warehouses burned (-18 Maritime Stability).`;
         } else if (stance.id === 'settle_federates') {
-          state.stockpile.grain = Math.max(0, state.stockpile.grain - 85);
-          state.legitimacy = clamp(state.legitimacy - 16, 0, 100);
-          state.citadelIntegrity = clamp(state.citadelIntegrity - 6, 0, 100);
-          applyPillarStabilityDelta(state, 'diplomacy', -14);
+          const openGate = state.customSeal?.legacy === 'open_gate';
+          const legPenalty = openGate ? 8 : 16;
+          const dipPenalty = openGate ? 6 : 14;
+          const bonusRefugees = openGate ? 20 : 0;
+          state.stockpile.grain = Math.max(0, state.stockpile.grain - 95);
+          state.legitimacy = clamp(state.legitimacy - legPenalty, 0, 100);
+          state.citadelIntegrity = clamp(state.citadelIntegrity - 8, 0, 100);
+          applyPillarStabilityDelta(state, 'diplomacy', -dipPenalty);
           state.settledFederates += 1;
           if (!state.federateGroups.includes(group)) {
             state.federateGroups.push(group);
           }
-          state.refugeesSaved += 200;
-          crisis.outcomeText = `The ${group.toUpperCase()} laid down torches and settled your coastal frontier (-85 Grain, -16 Legitimacy, -14 Diplomacy, -6 Walls; +12 permanent defense).`;
+          state.refugeesSaved += 200 + bonusRefugees;
+          crisis.outcomeText = `The ${group.toUpperCase()} laid down torches and settled your coastal frontier (-95 Grain, -${legPenalty} Legitimacy, -${dipPenalty} Diplomacy, -8 Walls; +12 permanent defense${openGate ? '; Open City Gate eased tension' : ''}).`;
           recordTablet(
             state,
             `Settlement Pact With the ${group.toUpperCase()}`,
@@ -2696,7 +2772,13 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         mB.status = getMinisterStatusFromLoyalty(mB.loyalty);
         state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
         if (clash.id === 'clash_timber_fleet_vs_forge') state.citadelIntegrity = clamp(state.citadelIntegrity + 6, 0, 100);
-        else if (clash.id === 'clash_iron_monopoly') state.ironPips = clamp(state.ironPips + 1, 0, 12);
+        else if (clash.id === 'clash_iron_monopoly') {
+          state.ironPips = clamp(state.ironPips + 1, 0, 12);
+          if (state.ironPips >= 12 && state.ironStage === 'none') {
+            state.ironStage = 'early';
+            state.turnEventsLog.push('BREAKTHROUGH: Bloomery Iron smelting unlocked through court decree!');
+          }
+        }
         else applyPillarStabilityDelta(state, mA.pillarId, 6);
         state.turnEventsLog.push(`Throne Room Clash: Sided with ${mA.name} over ${mB.name}.`);
       } else if (action.choice === 'back_b') {
@@ -2705,7 +2787,13 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
         mA.status = getMinisterStatusFromLoyalty(mA.loyalty);
         mB.status = getMinisterStatusFromLoyalty(mB.loyalty);
         state.legitimacy = clamp(state.legitimacy + 3, 0, 100);
-        if (clash.id === 'clash_timber_fleet_vs_forge') state.ironPips = clamp(state.ironPips + 1, 0, 12);
+        if (clash.id === 'clash_timber_fleet_vs_forge') {
+          state.ironPips = clamp(state.ironPips + 1, 0, 12);
+          if (state.ironPips >= 12 && state.ironStage === 'none') {
+            state.ironStage = 'early';
+            state.turnEventsLog.push('BREAKTHROUGH: Bloomery Iron smelting unlocked through court decree!');
+          }
+        }
         else state.citadelIntegrity = clamp(state.citadelIntegrity + 5, 0, 100);
         state.turnEventsLog.push(`Throne Room Clash: Sided with ${mB.name} over ${mA.name}.`);
       } else {
@@ -2735,12 +2823,15 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
       const ev = state.courtIntrigue.ministerEvidence[action.ministerId] ?? 'none';
       if (action.method === 'watch_scribe') {
         state.courtIntrigue.ministerEvidence[action.ministerId] = ev === 'intercepted' ? 'intercepted' : 'watched';
-        state.turnEventsLog.push(`Assigned a watchful scribe to trail ${m.name}.`);
+        state.turnEventsLog.push(
+          `Assigned a watchful scribe to trail ${m.name} (gathers proof next season; Note cost lowered to 12 Silver).`,
+        );
       } else if (action.method === 'intercept_note') {
-        if (state.stockpile.silver < 25) return prevState;
-        state.stockpile.silver -= 25;
+        const cost = ev === 'watched' ? 12 : 25;
+        if (state.stockpile.silver < cost) return prevState;
+        state.stockpile.silver -= cost;
         state.courtIntrigue.ministerEvidence[action.ministerId] = 'intercepted';
-        state.turnEventsLog.push(`Intercepted a coded clay note bearing ${m.name}’s seal (-25 Silver).`);
+        state.turnEventsLog.push(`Intercepted a coded clay note bearing ${m.name}’s seal (-${cost} Silver).`);
       } else {
         if (ev === 'intercepted') {
           m.status = 'exiled';
@@ -2763,27 +2854,63 @@ export function applyAction(prevState: GameState, action: GameAction): GameState
     case 'DEPLOY_ROYAL_HEIR': {
       const heir = state.courtIntrigue.heirs.find((h) => h.id === action.heirId);
       if (!heir || heir.status === 'captured') return prevState;
+      if (heir.lastAssignedTurn === state.turn) return prevState;
       if (action.order === 'recall_court') {
+        if (heir.status === 'court') return prevState;
+        if (heir.status === 'marriage_pledge' && heir.deployedNode) {
+          const brokenNode = state.nodes[heir.deployedNode];
+          if (brokenNode) {
+            brokenNode.trust = clamp(brokenNode.trust - 12, 0, 100);
+            recordRivalMemory(
+              state,
+              brokenNode.id,
+              `Stung by the recall of ${heir.name} from the marriage pact.`,
+              'broken',
+            );
+          }
+          state.legitimacy = clamp(state.legitimacy - 4, 0, 100);
+          state.turnEventsLog.push(
+            `${heir.name} recalled from ${brokenNode?.name ?? 'foreign court'} (-12 Trust, -4 Mandate).`,
+          );
+        } else {
+          state.turnEventsLog.push(`${heir.name} recalled to the Royal Court.`);
+        }
         heir.status = 'court';
         heir.deployedNode = undefined;
-        state.turnEventsLog.push(`${heir.name} recalled to the Royal Court.`);
+        heir.lastAssignedTurn = state.turn;
       } else if (action.order === 'lead_wall') {
+        if (heir.status === 'leading_wall') return prevState;
         heir.status = 'leading_wall';
         heir.deployedNode = undefined;
+        heir.lastAssignedTurn = state.turn;
         state.legitimacy = clamp(state.legitimacy + 4, 0, 100);
         state.turnEventsLog.push(`${heir.name} took command of the outer ramparts (+9 Defense, +4 Mandate).`);
       } else if (action.order === 'marriage_pledge' && action.targetNode) {
+        if (heir.status === 'marriage_pledge') return prevState;
         const node = state.nodes[action.targetNode];
         if (!node || node.isPlayer || node.status === 'fallen') return prevState;
         heir.status = 'marriage_pledge';
         heir.deployedNode = node.id;
-        node.trust = clamp(node.trust + 18, 0, 100);
-        state.stockpile.grain += 35;
-        state.stockpile.copper += 10;
+        heir.lastAssignedTurn = state.turn;
+        if (!heir.marriageRewardClaimed) {
+          heir.marriageRewardClaimed = true;
+          node.trust = clamp(node.trust + 18, 0, 100);
+          state.stockpile.grain += 35;
+          state.stockpile.copper += 10;
+          state.turnEventsLog.push(`${heir.name} pledged in marriage to ${node.name} (+18 Trust, +35 Grain, +10 Copper).`);
+        } else {
+          node.trust = clamp(node.trust + 6, 0, 100);
+          state.turnEventsLog.push(`${heir.name} returned to honor the marriage alliance with ${node.name} (+6 Trust).`);
+        }
         if (!state.narrativeFlags.includes('royal_marriage_pact')) {
           state.narrativeFlags.push('royal_marriage_pact');
         }
-        state.turnEventsLog.push(`${heir.name} pledged in marriage to ${node.name} (+18 Trust, +35 Grain, +10 Copper).`);
+        recordRivalMemory(
+          state,
+          node.id,
+          `Bound by royal marriage to ${heir.name}.`,
+          'honored',
+        );
       }
       return state;
     }

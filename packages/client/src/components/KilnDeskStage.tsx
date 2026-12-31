@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   evaluateCounterOfferReception,
+  getCounterOfferCost,
   type CounterOfferCondition,
   type CounterOfferQuantity,
   type CounterOfferSubstitute,
@@ -182,9 +183,9 @@ export function KilnDeskStage() {
                     <span className="decree-kicker">SCRIBE FOCUS LENS:</span>
                     {(
                       [
-                        { id: 'ledger', label: 'Vault Ledger', icon: 'icon_lens_ledger' },
-                        { id: 'charts', label: 'Harbor Charts', icon: 'icon_lens_charts' },
-                        { id: 'court', label: 'Court Dossiers', icon: 'icon_lens_court' },
+                        { id: 'ledger', label: 'Vault Ledger', icon: 'icon_lens_ledger', tip: 'Sharpens exact Storehouse resource counts and projections.' },
+                        { id: 'charts', label: 'Harbor Charts', icon: 'icon_lens_charts', tip: 'Reveals exact sea-lane piracy risk percentages.' },
+                        { id: 'court', label: 'Court Dossiers', icon: 'icon_lens_court', tip: 'Sharpens exact Walls, Mandate, and Minister Loyalty figures.' },
                       ] as const
                     ).map((lens) => (
                       <button
@@ -193,6 +194,7 @@ export function KilnDeskStage() {
                         id={`btn-lens-${lens.id}`}
                         className="lens-chip-btn"
                         aria-pressed={game.courtIntrigue?.scribeFocusLens === lens.id}
+                        title={lens.tip}
                         onClick={() => dispatch({ type: 'SET_SCRIBE_FOCUS_LENS', lens: lens.id })}
                       >
                         {getUiSprite(lens.icon) && (
@@ -295,6 +297,9 @@ export function KilnDeskStage() {
                     bargainSub,
                     bargainCond,
                   );
+                  const cost = getCounterOfferCost(bargainQty, bargainSub);
+                  const canAfford = game.stockpile[cost.resource] >= cost.amount;
+                  const resLabel = cost.resource.charAt(0).toUpperCase() + cost.resource.slice(1);
                   return (
                     <div className="bargain-wrap" style={{ position: 'relative', zIndex: 1 }}>
                       <button
@@ -355,12 +360,18 @@ export function KilnDeskStage() {
                             </label>
                           </div>
                           <div className="bargain-strip-foot">
-                            <span style={{ fontSize: '0.72rem', color: 'var(--ink-700)' }}>{preview.summary}</span>
+                            <span style={{ fontSize: '0.72rem', color: canAfford ? 'var(--ink-700)' : '#8c2e24', fontWeight: canAfford ? 400 : 600 }}>
+                              {canAfford
+                                ? `${preview.summary} (Costs ${cost.amount} ${resLabel})`
+                                : `Insufficient storehouse — need ${cost.amount} ${resLabel}.`}
+                            </span>
                             <button
                               type="button"
                               id="btn-submit-counter-offer"
                               className="clay-edit-btn clay-prop-btn"
+                              disabled={!canAfford}
                               onClick={() => {
+                                if (!canAfford) return;
                                 dispatch({
                                   type: 'SUBMIT_COUNTER_OFFER',
                                   dispatchId: active.id,
@@ -371,7 +382,7 @@ export function KilnDeskStage() {
                                 setBargainOpen(false);
                               }}
                             >
-                              Seal Counter-Offer
+                              {canAfford ? `Seal (-${cost.amount} ${resLabel})` : `Need ${cost.amount} ${resLabel}`}
                             </button>
                           </div>
                         </div>

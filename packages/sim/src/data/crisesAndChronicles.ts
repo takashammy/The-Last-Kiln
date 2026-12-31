@@ -49,7 +49,7 @@ export const CRISIS_VARIANTS: Record<CrisisEvent['kind'], readonly CrisisVariant
     },
     {
       id: 'raid_fire_ships',
-      title: (ctx) => `Fire-Ships in the Anchorage`,
+      title: () => `Fire-Ships in the Anchorage`,
       description: (ctx) =>
         `Under a pitch-dark sky, ${ctx.groupName ?? 'raider'} crews (${ctx.severity} strength${ctx.kingdomId === 'egypt' ? ', incl. Libyan two-front pressure' : ''}) from ${ctx.origin ?? 'the open sea'} loose pitch-soaked skiffs into the docks of ${ctx.homeNodeName}. Sparks rain over the cedar warehouses. Home Defense: ${ctx.forecastDefense}.${ctx.ambushNote ?? ''} Command the harbor watch.`,
     },

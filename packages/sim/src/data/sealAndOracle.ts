@@ -23,7 +23,7 @@ export interface SealMotifDef<T extends string> {
 export const SEAL_AUTHORITY_MOTIFS: readonly SealMotifDef<SealAuthorityMotif>[] = [
   { id: 'baal', label: 'Storm God Baal', bonus: '+10% Raid Defense', sprite: 'motif_baal' },
   { id: 'maat', label: "Sun Disk of Ma'at", bonus: '+3 Mandate Recovery/season', sprite: 'motif_maat' },
-  { id: 'lions', label: 'Twin Lions', bonus: '+5% Stronger Wall Repairs', sprite: 'motif_lions' },
+  { id: 'lions', label: 'Twin Lions', bonus: '+5 Extra Wall Repair Integrity', sprite: 'motif_lions' },
 ];
 
 export const SEAL_CRAFT_MOTIFS: readonly SealMotifDef<SealCraftMotif>[] = [
@@ -34,7 +34,7 @@ export const SEAL_CRAFT_MOTIFS: readonly SealMotifDef<SealCraftMotif>[] = [
 
 export const SEAL_LEGACY_MOTIFS: readonly SealMotifDef<SealLegacyMotif>[] = [
   { id: 'open_gate', label: 'Open City Gate', bonus: '+10% Refugee/Federate Trust', sprite: 'motif_open_gate' },
-  { id: 'scroll_stylus', label: 'Scroll & Stylus', bonus: '+4 Archive Stability/season', sprite: 'motif_scroll_stylus' },
+  { id: 'scroll_stylus', label: 'Scroll & Stylus', bonus: '+2 Archive Stability/season', sprite: 'motif_scroll_stylus' },
   { id: 'veiled_serpent', label: 'Veiled Serpent', bonus: '-15% Forgery Exposure Risk', sprite: 'motif_veiled_serpent' },
 ];
 

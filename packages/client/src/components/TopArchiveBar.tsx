@@ -33,6 +33,10 @@ export function TopArchiveBar() {
   const seasonLabel = game.season.charAt(0).toUpperCase() + game.season.slice(1);
   const crackWeb = literacyTier <= 2 ? getFxSprite('fx_crack_web') : null;
 
+  const focusLens = game.courtIntrigue?.scribeFocusLens ?? 'ledger';
+  const courtClear = literacyTier >= 3 || archivistClarity || focusLens === 'court';
+  const ledgerClear = literacyTier >= 4 || archivistClarity || focusLens === 'ledger';
+
   return (
     <header className="archive-header" data-literacy-tier={literacyTier}>
       {crackWeb && (
@@ -84,9 +88,10 @@ export function TopArchiveBar() {
         {RESOURCES.map((res) => {
           const val = game.stockpile[res];
           const delta = forecast.resourceDelta[res];
-          const formatted = formatDiegeticResource(res, val, delta, literacyTier);
+          const effectiveResTier = literacyTier <= 3 && focusLens === 'ledger' ? 4 : literacyTier;
+          const formatted = formatDiegeticResource(res, val, delta, effectiveResTier);
           const isHighlighted = highlightedResources.includes(res);
-          const showExactMarginal = archivistClarity && literacyTier < 4;
+          const showExactMarginal = archivistClarity && !ledgerClear;
 
           return (
             <div
@@ -95,15 +100,15 @@ export function TopArchiveBar() {
               data-severity={formatted.severity}
               data-highlighted={isHighlighted}
               title={`${RESOURCE_LABELS[res]}: ${
-                literacyTier === 4 || archivistClarity
-                  ? `${val} (projected ${delta >= 0 ? '+' : ''}${delta})`
+                ledgerClear
+                  ? `${val} (projected ${delta >= 0 ? '+' : ''}${delta})${literacyTier <= 3 && focusLens === 'ledger' ? ' [Vault Ledger Lens]' : ''}`
                   : `${formatted.primary} (${formatted.secondary})`
               }`}
             >
               <ResourceGlyph resource={res} severity={formatted.severity} size={20} />
               <div className="resource-cell-text">
                 <span className="resource-name">
-                  {literacyTier >= 3 || archivistClarity ? RESOURCE_LABELS[res] : RESOURCE_LABELS[res].slice(0, 3)}
+                  {literacyTier >= 3 || ledgerClear ? RESOURCE_LABELS[res] : RESOURCE_LABELS[res].slice(0, 3)}
                 </span>
                 <span className="resource-val tabular">
                   <span>{formatted.primary}</span>
@@ -123,13 +128,16 @@ export function TopArchiveBar() {
       </div>
 
       <div className="header-meters">
-        <div className="meter-pill" title="Citadel Wall Integrity (0% = Capital Falls)">
+        <div
+          className="meter-pill"
+          title={`Citadel Wall Integrity (0% = Capital Falls)${literacyTier < 3 && focusLens === 'court' ? ' [Court Dossiers Lens]' : ''}`}
+        >
           <span>Walls</span>
           <strong
             className="tabular"
             style={{ color: game.citadelIntegrity <= 35 ? 'var(--crimson-500)' : 'inherit' }}
           >
-            {literacyTier >= 3 || archivistClarity
+            {courtClear
               ? `${game.citadelIntegrity}%`
               : game.citadelIntegrity > 65
                 ? 'Firm'
@@ -139,10 +147,13 @@ export function TopArchiveBar() {
           </strong>
         </div>
 
-        <div className="meter-pill" title="Royal Legitimacy & Palace Order">
+        <div
+          className="meter-pill"
+          title={`Royal Legitimacy & Palace Order${literacyTier < 3 && focusLens === 'court' ? ' [Court Dossiers Lens]' : ''}`}
+        >
           <span>Mandate</span>
           <strong className="tabular">
-            {literacyTier >= 3 || archivistClarity
+            {courtClear
               ? `${game.legitimacy}%`
               : game.legitimacy > 55
                 ? 'Heeded'

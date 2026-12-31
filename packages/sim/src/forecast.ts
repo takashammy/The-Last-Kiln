@@ -38,9 +38,9 @@ export function getIronResearchCost(state: GameState): { timber: number; silver:
 
 export function getExodusArkCost(state: GameState): { timber: number; silver: number; bronze: number } {
   if (state.kingdomId === 'ugarit') {
-    return { timber: 42, silver: 38, bronze: 8 };
+    return { timber: 34, silver: 32, bronze: 6 };
   }
-  return { timber: 52, silver: 45, bronze: 10 };
+  return { timber: 42, silver: 36, bronze: 8 };
 }
 
 export function getDroughtSeverity(state: GameState): number {
@@ -54,7 +54,7 @@ export function getDroughtSeverity(state: GameState): number {
     severity *= 0.5; // Nile inundation mitigates half of Mediterranean drought
   }
   if (state.kingdomId === 'hattusa' && state.seedProfile.droughtEpicenter === 'anatolia') {
-    severity = Math.min(0.78, severity * 1.18);
+    severity = Math.min(0.7, severity * 1.1);
   }
   return Number(severity.toFixed(2));
 }
